@@ -1,1 +1,5 @@
 sistema/dados/
+.firebase-public/
+.firebase/
+firebase-debug*.log
+firestore-debug.log

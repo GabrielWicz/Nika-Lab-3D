@@ -1,4 +1,4 @@
-:root { font-family: system-ui, sans-serif; color: #172121; background: #f2f6f4; --accent: #006b56; --line: #d9e5e0; }
+:root { font-family: system-ui, sans-serif; color: #172121; background: #f2f6f4; --accent: #006b56; --line: #d9e5e0; --surface: white; --selection: #dff2e9; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 header { min-height: 70px; padding: 14px clamp(16px, 4vw, 48px); background: #122926; color: white; display: flex; align-items: center; gap: 12px; }
@@ -8,16 +8,19 @@ header button { margin-left: auto; background: transparent; color: white; border
 #layout { max-width: 1440px; margin: auto; display: grid; grid-template-columns: auto minmax(0, 1fr); }
 nav { width: 210px; padding: 24px 14px; border-right: 1px solid var(--line); }
 nav button { display: block; width: 100%; text-align: left; margin: 4px 0; background: transparent; border-color: transparent; }
-nav button[aria-current="page"] { color: var(--accent); background: #dff2e9; font-weight: 700; }
+nav button[aria-current="page"] { color: var(--accent); background: var(--selection); font-weight: 700; }
 main { padding: clamp(16px, 4vw, 44px); grid-column: 2; min-height: calc(100vh - 70px); }
 h1 { margin: 0 0 20px; font-size: clamp(1.65rem, 4vw, 2.25rem); }
 h2 { font-size: 1.15rem; margin: 0 0 16px; }
-details, .card, .table { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin: 0 0 18px; }
+.cards + h2 { margin-top: 24px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+#calculadora-avancada { display: block; width: 100%; height: min(82vh, 960px); margin-top: 16px; border: 1px solid var(--line); border-radius: 8px; }
+details, .card, .table { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin: 0 0 18px; }
 summary { cursor: pointer; font-weight: 700; }
 details form { margin-top: 18px; }
 form, .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px; align-items: end; }
 label { display: grid; gap: 6px; font-weight: 600; font-size: .9rem; }
-input, select, button, textarea { font: inherit; padding: 9px 11px; border: 1px solid #becdc7; border-radius: 8px; background: white; color: inherit; min-width: 0; }
+input, select, button, textarea { font: inherit; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; min-width: 0; }
 button { font-weight: 600; cursor: pointer; }
 button:hover { border-color: var(--accent); }
 .primary { background: var(--accent); color: white; border-color: var(--accent); }
@@ -31,15 +34,20 @@ td button { margin: 3px; }
 .cards .card { margin-bottom: 0; min-height: 92px; }
 .card strong { display: block; font-size: 1.35rem; margin-top: 6px; }
 .login { max-width: 420px; margin: 6vh auto; }
-#mensagem { background: #fff4d7; border-radius: 8px; padding: 12px; }
+#mensagem { background: #fff4d7; color: #382b0c; border-radius: 8px; padding: 12px; }
 [hidden] { display: none !important; }
 @media (max-width: 740px) {
   #layout { display: block; }
   nav { display: flex; width: auto; border: 0; overflow-x: auto; padding: 8px; }
   nav button { width: auto; white-space: nowrap; }
 }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; background: #111d1c; color: #e1efeb; --surface: #172925; --line: #39534c; --accent: #83dec0; --selection: #203d35; }
+  .primary { color: #10231d; }
+}
 @media print {
-  body { background: white; }
+  :root { color-scheme: light; --surface: white; --line: #d9e5e0; }
+  body { background: white; color: #172121; }
   body > :not(#impressao) { display: none !important; }
   #impressao:not([hidden]) { display: block; }
   @page { margin: 18mm; }

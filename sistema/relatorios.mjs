@@ -1,0 +1,49 @@
+import { grupos } from './dados.mjs';
+import { dre, hoje } from './modelo.mjs';
+
+export function baixarBackup(dados) {
+  const blob = new Blob([JSON.stringify({ formato: 'nika-lab-3d/1', dados }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'nika-backup-' + hoje() + '.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const camposEmCentavos = new Set(['custo', 'preco', 'valor', 'total', 'sugerido', 'custoProduto', 'custoEmbalagem']);
+let sheetJs;
+export async function baixarExcel(dados, inicio, fim) {
+  sheetJs ??= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+    script.onload = () => resolve(window.XLSX);
+    script.onerror = () => reject(new Error('Não foi possível carregar a exportação Excel.'));
+    document.head.append(script);
+  }).catch(error => { sheetJs = undefined; throw error; });
+  const XLSX = await sheetJs;
+  const livro = XLSX.utils.book_new();
+  const resumo = dre(dados, inicio, fim);
+  const margem = valor => resumo.receita ? valor / resumo.receita : null;
+  const linhasDre = [
+    ['Data inicial', inicio || 'Todos os registros'], ['Data final', fim || 'Todos os registros'],
+    ['Receita (R$)', resumo.receita / 100], ['Unidades vendidas', resumo.quantidade],
+    ['Custo dos produtos (R$)', resumo.produtos / 100], ['Embalagens (R$)', resumo.embalagens / 100],
+    ['Lucro bruto (R$)', resumo.bruto / 100], ['Margem bruta', margem(resumo.bruto)],
+    ['Despesas operacionais (R$)', resumo.despesas / 100], ['Lucro líquido (R$)', resumo.liquido / 100],
+    ['Margem líquida', margem(resumo.liquido)], ['Compras de insumos (R$)', resumo.compras / 100],
+    ['Equipamentos (R$)', resumo.equipamentos / 100]
+  ];
+  const dreSheet = XLSX.utils.aoa_to_sheet(linhasDre);
+  for (const cell of ['B8', 'B11']) if (dreSheet[cell]) dreSheet[cell].z = '0.0%';
+  XLSX.utils.book_append_sheet(livro, dreSheet, 'DRE');
+  for (const grupo of grupos) {
+    const linhas = dados[grupo].map(registro => Object.fromEntries(Object.entries(registro).map(([key, value]) => [
+      camposEmCentavos.has(key) ? key + ' (R$)' : key,
+      camposEmCentavos.has(key) && typeof value === 'number' ? value / 100 : value
+    ])));
+    const planilha = linhas.length ? XLSX.utils.json_to_sheet(linhas) : XLSX.utils.aoa_to_sheet([['Sem registros']]);
+    XLSX.utils.book_append_sheet(livro, planilha, grupo);
+  }
+  XLSX.writeFile(livro, 'nika-relatorios-' + hoje() + '.xlsx');
+}

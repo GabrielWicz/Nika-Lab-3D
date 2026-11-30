@@ -1250,6 +1250,9 @@ button,
             <button class="btn-action btn-save" onclick="salvarOrcamento()">
                 💾 Salvar Orçamento na Lista
             </button>
+            <button class="btn-action btn-save" type="button" id="enviarGestao" hidden>
+                Usar no orçamento do sistema
+            </button>
         </div>
 
         <!-- TABELA DE HISTÓRICO TEMPORÁRIO -->
@@ -1633,7 +1636,7 @@ button,
             listaOrcamentos.forEach((item, index) => {
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td class="highlight">${item["Nome do Produto"]}</td>
+                    <td class="highlight"></td>
                     <td>${item["Modo de Precificação"]}</td>
                     <td>${item["Peso (g)"]}g</td>
                     <td>${item["Tempo de Impressão (h)"]}h</td>
@@ -1642,6 +1645,7 @@ button,
                     <td style="color: var(--accent-blue); font-weight: bold;">${formatBRL(item["Preço Lojista - Final"])}</td>
                     <td><button class="btn-del-row" onclick="removerItemHistorico(${index})" title="Remover">🗑️</button></td>
                 `;
+                tr.firstElementChild.textContent = item["Nome do Produto"];
                 tbody.appendChild(tr);
             });
         }
@@ -1660,6 +1664,21 @@ button,
         }
 
 
+        if (window.parent !== window && new URLSearchParams(location.search).has('integrada')) {
+            const enviar = document.getElementById('enviarGestao');
+            enviar.hidden = false;
+            enviar.onclick = () => {
+                calcular();
+                window.parent.postMessage({
+                    tipo: 'nika-orcamento',
+                    nome: calculoAtual["Nome do Produto"],
+                    quantidade: calculoAtual["Quantidade"],
+                    peso: calculoAtual["Peso (g)"],
+                    custo: calculoAtual["Custo Unitário - Total"],
+                    preco: calculoAtual["Preço Consumidor - Final"]
+                }, location.origin);
+            };
+        }
         document.querySelector('.inputs-section').addEventListener('input', calcular);
         calcular();
     </script>

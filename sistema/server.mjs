@@ -20,7 +20,11 @@ const load = db.prepare('SELECT version, data FROM empresa WHERE id=1');
 const save = db.prepare('UPDATE empresa SET version=version+1, data=? WHERE id=1 AND version=?');
 const files = new Map([
   ['/', ['index.html', 'text/html']], ['/app.mjs', ['app.mjs', 'text/javascript']],
-  ['/modelo.mjs', ['modelo.mjs', 'text/javascript']], ['/style.css', ['style.css', 'text/css']]
+  ['/modelo.mjs', ['modelo.mjs', 'text/javascript']], ['/style.css', ['style.css', 'text/css']],
+  ['/dados.mjs', ['dados.mjs', 'text/javascript']], ['/relatorios.mjs', ['relatorios.mjs', 'text/javascript']],
+  ['/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json']],
+  ['/icone.png', ['icone.png', 'image/png']], ['/icone-grande.png', ['icone-grande.png', 'image/png']],
+  ['/calculadora.html', ['../Calculadora/index.html', 'text/html']]
 ]);
 const secure = process.env.NIKA_HTTPS === '1' ? '; Secure' : '';
 const cookie = 'Path=/; HttpOnly; SameSite=Strict' + secure;
@@ -40,8 +44,10 @@ async function readJson(req, limit = 8_000_000) {
 createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   const path = req.url.split('?')[0];
+  const calculatorPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'";
+  const appPolicy = "default-src 'self'; script-src 'self' https://cdn.sheetjs.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+  res.setHeader('Content-Security-Policy', path === '/calculadora.html' ? calculatorPolicy : appPolicy);
   const json = (status, data) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify(data));
@@ -49,7 +55,7 @@ createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && files.has(path)) {
       const [name, type] = files.get(path);
-      res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
+      res.writeHead(200, { 'Content-Type': type.startsWith('image/') ? type : type + '; charset=utf-8' });
       return res.end(readFileSync(new URL(name, import.meta.url)));
     }
     if (req.method !== 'GET' && req.headers['content-type'] !== 'application/json') {
