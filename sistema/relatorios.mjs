@@ -1,8 +1,9 @@
-import { grupos } from './dados.mjs';
+import { grupos, semChave } from './dados.mjs';
 import { dre, hoje } from './modelo.mjs';
 
 export function baixarBackup(dados) {
-  const blob = new Blob([JSON.stringify({ formato: 'nika-lab-3d/1', dados }, null, 2)], { type: 'application/json' });
+  const registros = Object.fromEntries(grupos.map(grupo => [grupo, dados[grupo].map(semChave)]));
+  const blob = new Blob([JSON.stringify({ formato: 'nika-lab-3d/1', dados: registros }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -38,7 +39,7 @@ export async function baixarExcel(dados, inicio, fim) {
   for (const cell of ['B8', 'B11']) if (dreSheet[cell]) dreSheet[cell].z = '0.0%';
   XLSX.utils.book_append_sheet(livro, dreSheet, 'DRE');
   for (const grupo of grupos) {
-    const linhas = dados[grupo].map(registro => Object.fromEntries(Object.entries(registro).map(([key, value]) => [
+    const linhas = dados[grupo].map(registro => Object.fromEntries(Object.entries(semChave(registro)).map(([key, value]) => [
       camposEmCentavos.has(key) ? key + ' (R$)' : key,
       camposEmCentavos.has(key) && typeof value === 'number' ? value / 100 : value
     ])));

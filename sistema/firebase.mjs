@@ -18,7 +18,8 @@ export async function conectar() {
       const version = (await getDocFromServer(controle)).data()?.version ?? 0;
       const entries = await Promise.all(grupos.map(async grupo => {
         const query = await getDocsFromServer(collection(controle, grupo));
-        const registros = query.docs.sort((a, b) => a.id.localeCompare(b.id)).map(item => item.data());
+        const registros = query.docs.sort((a, b) => a.id.localeCompare(b.id))
+          .map(item => ({ ...item.data(), _doc: item.id }));
         return [grupo, registros];
       }));
       if (((await getDocFromServer(controle)).data()?.version ?? 0) === version) {
@@ -46,14 +47,18 @@ export async function conectar() {
     },
     sair: () => signOut(auth),
     async salvar(anterior, data) {
-      const writes = alteracoes(anterior.data, data);
+      const writes = alteracoes(anterior.data, data, anterior.version + 1);
       if (writes.length > 450) throw new Error('O importador aceita até 450 registros em uma única operação.');
       return runTransaction(db, async transaction => {
         const version = (await transaction.get(controle)).data()?.version ?? 0;
         if (version !== anterior.version) throw conflito();
         if (!writes.length) return { version };
-        transaction.set(controle, { version: version + 1 });
-        for (const { grupo, id, registro } of writes) transaction.set(doc(controle, grupo, id), registro);
+        transaction.set(controle, { version: version + 1, modelo: 2 });
+        for (const { grupo, id, registro } of writes) {
+          const ref = doc(controle, grupo, id);
+          if (registro) transaction.set(ref, registro);
+          else transaction.delete(ref);
+        }
         return { version: version + 1 };
       });
     }

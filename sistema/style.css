@@ -22,6 +22,8 @@ label { display: grid; gap: 6px; font-weight: 600; font-size: .9rem; }
 input, select, button, textarea { font: inherit; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; min-width: 0; }
 button { font-weight: 600; cursor: pointer; }
 button:hover { border-color: var(--accent); }
+.danger { color: #a52240; }
+.danger:hover { border-color: currentColor; }
 .primary { background: var(--accent); color: white; border-color: var(--accent); }
 button:disabled { opacity: .55; cursor: wait; }
 .wide { grid-column: 1 / -1; }
@@ -43,6 +45,7 @@ td button { margin: 3px; }
 @media (prefers-color-scheme: dark) {
   :root { color-scheme: dark; background: var(--nika-grafite); color: var(--nika-marfim); --surface: #1e1b25; --line: #4c4459; --accent: var(--nika-violeta); --selection: #322642; }
   .primary { color: var(--nika-grafite); }
+  .danger { color: #ff9caf; }
 }
 @media print {
   :root { color-scheme: light; --surface: white; --line: #d9e5e0; }

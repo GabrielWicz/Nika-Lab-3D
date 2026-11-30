@@ -4,7 +4,7 @@ const root = new URL('../', import.meta.url);
 const target = new URL('.firebase-public/', root);
 const files = ['index.html', 'style.css', 'app.mjs', 'modelo.mjs', 'firebase.mjs',
   'dados.mjs', 'relatorios.mjs', 'manifest.webmanifest', 'sw.js', 'icone.png', 'icone-grande.png',
-  'identidade.css', 'nika-lab-logo.png', 'nika-lab-logo-sol.png', 'calculadora.html'];
+  'identidade.css', 'nika-lab-logo.png', 'nika-lab-logo-sol.png', 'favicon-sol.png', 'calculadora.html'];
 const expected = files;
 mkdirSync(target, { recursive: true });
 if (readdirSync(target).some(name => !expected.includes(name))) {

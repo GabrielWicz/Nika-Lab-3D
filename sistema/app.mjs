@@ -1,4 +1,4 @@
-import { calcular, centavos, concluir, definirSku, dre, hoje, saldo } from './modelo.mjs';
+import { calcular, centavos, concluir, definirSku, dre, excluirRegistro, hoje, saldo } from './modelo.mjs';
 import { grupos, validarBackup } from './dados.mjs';
 import { baixarBackup, baixarExcel } from './relatorios.mjs';
 
@@ -24,7 +24,7 @@ const details = (title, id, fields) => '<details><summary>' + title + '</summary
   fields + button('Salvar') + '</form></details>';
 const categories = { despesas: 'Despesa operacional', compras: 'Compra de insumos', equipamentos: 'Equipamentos' };
 const nuvem = Boolean($('meta[name="nika-ambiente"]'));
-const pages = ['DRE', 'Produtos', 'Catálogo público', 'Estoque', 'Calculadora', 'Orçamentos', 'Pedidos', 'Gastos', 'Dados'];
+const pages = ['DRE', 'Produtos', 'Estoque', 'Calculadora', 'Orçamentos', 'Pedidos', 'Gastos', 'Dados'];
 let page = 'DRE';
 let snapshot;
 let firebase;
@@ -101,6 +101,24 @@ function onForm(id, callback, success = 'Registro salvo.') {
   };
 }
 
+const botaoExcluir = (grupo, indice) => '<button type="button" class="danger" data-excluir="' +
+  grupo + '" data-indice="' + indice + '">Excluir</button>';
+
+function vincularExclusao(data) {
+  view.querySelectorAll('[data-excluir]').forEach(el => el.onclick = () => {
+    if (busy) return;
+    const grupo = el.dataset.excluir;
+    const indice = Number(el.dataset.indice);
+    const registro = data[grupo][indice];
+    const aviso = grupo === 'orcamentos' && registro.status === 'Concluído'
+      ? 'Excluir este pedido concluído? A venda sairá da DRE e o estoque vinculado será devolvido.'
+      : 'Excluir este registro?';
+    if (window.confirm(aviso)) {
+      action(() => change(store => excluirRegistro(store, grupo, indice)), 'Registro excluído.');
+    }
+  });
+}
+
 function renderDre(data) {
   view.innerHTML += '<section class="card"><form id="periodo">' +
     input('Data inicial', 'inicio', 'type="date" value="' + inicio + '"') +
@@ -131,9 +149,9 @@ function renderProducts(data) {
     input('Nome', 'nome', 'required maxlength="160"') +
     input('SKU (código interno)', 'sku', 'inputmode="numeric" placeholder="Gerado se estiver vazio" aria-describedby="sku-ajuda"') +
     num('Custo de produção por unidade (R$)', 'custo', 'required') + num('Preço de venda (R$)', 'preco', 'required')) +
-    table(['Produto', 'SKU', 'Custo unitário', 'Preço', 'Em estoque', ''], data.produtos.map(product => [
+    table(['Produto', 'SKU', 'Custo unitário', 'Preço', 'Em estoque', 'Ações'], data.produtos.map((product, indice) => [
       esc(product.nome), esc(product.sku), money(product.custo), money(product.preco), saldo(data, product.id),
-      '<button data-edit="' + esc(product.id) + '">Editar</button>'
+      '<button data-edit="' + esc(product.id) + '">Editar</button>' + botaoExcluir('produtos', indice)
     ]));
   let editId;
   $('#produto').insertAdjacentHTML('beforeend', '<p class="wide" id="sku-ajuda">Use até cinco dígitos ou deixe em branco para gerar o próximo número livre.</p>');
@@ -156,35 +174,6 @@ function renderProducts(data) {
   }));
 }
 
-function renderCatalog() {
-  view.innerHTML += '<section class="card"><h2>Vitrine para clientes</h2>' +
-    '<p>A aba Produtos é o cadastro interno para estoque, custos e pedidos. O catálogo público é a vitrine separada, com fotos e descrições escolhidas para os clientes.</p>' +
-    '<p>Para colocar um item na vitrine, faça o cadastro aqui na versão local e publique a pasta <code>catalogo/</code> na hospedagem do catálogo. O cadastro da vitrine é independente do SKU e do estoque.</p></section>';
-  if (nuvem) return;
-  view.innerHTML += details('Adicionar produto ao catálogo', 'produto-catalogo',
-    input('Nome', 'name', 'required maxlength="160"') +
-    select('Categoria', 'cat', ['Empresas', 'Brinquedos', 'Presentes', 'Utensílios', 'Natal'].map(cat => [cat, cat])) +
-    input('Subcategoria', 'sub', 'required maxlength="100"') +
-    '<label>Descrição<textarea name="desc" required maxlength="1000" rows="4"></textarea></label>' +
-    input('Fotos opcionais (até 5 arquivos de 5 MB cada)', 'photos', 'type="file" accept="image/png,image/jpeg,image/webp" multiple'));
-  const form = $('#produto-catalogo');
-  form.closest('details').open = true;
-  onForm('#produto-catalogo', async ({ name, cat, sub, desc }) => {
-    const files = [...form.elements.photos.files];
-    if (files.length > 5 || files.some(file => file.size > 5_000_000)) {
-      throw new Error('Envie até cinco fotos de 5 MB cada.');
-    }
-    const photos = await Promise.all(files.map(file => new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(new Error('Não foi possível ler uma das fotos.'));
-      reader.readAsDataURL(file);
-    })));
-    await api('catalogo/produtos', 'POST', { name, cat, sub, desc, photos });
-    form.reset();
-  }, 'Produto salvo nos arquivos do catálogo.');
-}
-
 function renderStock(data) {
   const items = [...data.produtos, ...data.materiais];
   const unit = item => item?.tipo === 'Filamento' ? 'g' : 'un.';
@@ -195,12 +184,14 @@ function renderStock(data) {
       input('Quantidade em g ou un.', 'quantidade', 'type="number" required min=".001" step=".001"') +
       input('Data', 'data', 'type="date" required value="' + hoje() + '"') +
       input('Descrição', 'descricao', 'required maxlength="160"')) : '') +
-    table(['Item', 'Tipo', 'Saldo'], items.map(item => [
-      esc(item.nome), esc(item.tipo || 'Produto'), saldo(data, item.id) + ' ' + unit(item)
-    ])) + '<h2>Movimentações</h2>' + table(['Data', 'Item', 'Quantidade', 'Descrição'],
-    data.movimentos.slice().reverse().map(mov => {
+    table(['Item', 'Tipo', 'Saldo', 'Ações'], items.map((item, indice) => [
+      esc(item.nome), esc(item.tipo || 'Produto'), saldo(data, item.id) + ' ' + unit(item),
+      indice < data.produtos.length ? botaoExcluir('produtos', indice) : botaoExcluir('materiais', indice - data.produtos.length)
+    ])) + '<h2>Movimentações</h2>' + table(['Data', 'Item', 'Quantidade', 'Descrição', 'Ações'],
+    data.movimentos.slice().reverse().map((mov, indice) => {
       const item = items.find(record => record.id === mov.item);
-      return [date(mov.data), esc(item?.nome), esc(mov.quantidade) + ' ' + unit(item), esc(mov.descricao)];
+      return [date(mov.data), esc(item?.nome), esc(mov.quantidade) + ' ' + unit(item), esc(mov.descricao),
+        botaoExcluir('movimentos', data.movimentos.length - indice - 1)];
     }));
   onForm('#material', fields => change(store => store.materiais.push({ id: crypto.randomUUID(), ...fields, nome: fields.nome.trim() })));
   if (items.length) {
@@ -271,7 +262,8 @@ function renderCalculator(data) {
     if (fields.insumo && !fields.unidadesEmbalagem) throw new Error('Informe o consumo de insumo por peça.');
     const result = calcular(fields);
     if (result.valor <= 0 || !Number.isSafeInteger(result.total)) throw new Error('Informe um preço de venda válido.');
-    const codigo = String(store.orcamentos.length + 1).padStart(4, '0');
+    const ultimo = store.orcamentos.reduce((max, pedido) => Math.max(max, Number(pedido.codigo) || 0), 0);
+    const codigo = String(ultimo + 1).padStart(4, '0');
     store.orcamentos.push({ ...fields, ...result, codigo, id: crypto.randomUUID(), criado: hoje(), status: 'Orçamento' });
   }, 'Orçamentos').then(() => { rascunho = undefined; }));
 }
@@ -323,7 +315,8 @@ function renderOrders(data, quotes) {
     '<button data-action="pdf" data-id="' + esc(item.id) + '">PDF</button>' +
       (quotes ? '<button data-action="pedido" data-id="' + esc(item.id) + '">Criar pedido</button>' : '') +
       (item.status === 'Pendente' ? '<button data-action="concluir" data-id="' + esc(item.id) + '">Concluir</button>' +
-        '<button data-action="cancelar" data-id="' + esc(item.id) + '">Cancelar</button>' : '')
+        '<button data-action="cancelar" data-id="' + esc(item.id) + '">Cancelar</button>' : '') +
+      botaoExcluir('orcamentos', data.orcamentos.indexOf(item))
   ]));
   view.querySelectorAll('[data-action]').forEach(el => el.onclick = () => {
     const { id, action: type } = el.dataset;
@@ -341,8 +334,9 @@ function renderExpenses(data) {
   view.innerHTML += details('Lançar gasto', 'gasto',
     input('Descrição', 'descricao', 'required maxlength="160"') + select('Categoria', 'tipo', Object.entries(categories)) +
     input('Valor (R$)', 'valor', 'type="number" required min=".01" step=".01"') + input('Data', 'data', 'type="date" required value="' + hoje() + '"')) +
-    table(['Data', 'Descrição', 'Categoria', 'Valor'], data.gastos.slice().reverse().map(gasto => [
-      date(gasto.data), esc(gasto.descricao), categories[gasto.tipo], money(gasto.valor)
+    table(['Data', 'Descrição', 'Categoria', 'Valor', 'Ações'], data.gastos.slice().reverse().map((gasto, indice) => [
+      date(gasto.data), esc(gasto.descricao), categories[gasto.tipo], money(gasto.valor),
+      botaoExcluir('gastos', data.gastos.length - indice - 1)
     ]));
   onForm('#gasto', fields => change(store => store.gastos.push({ ...fields, valor: centavos(fields.valor) })));
 }
@@ -396,11 +390,12 @@ function render() {
   view.innerHTML = '<h1>' + page + '</h1>';
   const { data } = snapshot;
   const handlers = {
-    DRE: renderDre, Produtos: renderProducts, 'Catálogo público': renderCatalog, Estoque: renderStock, Calculadora: renderCalculator,
+    DRE: renderDre, Produtos: renderProducts, Estoque: renderStock, Calculadora: renderCalculator,
     Orçamentos: store => renderOrders(store, true), Pedidos: store => renderOrders(store, false), Gastos: renderExpenses,
     Dados: renderData
   };
   handlers[page](data);
+  vincularExclusao(data);
 }
 
 $('#sair').onclick = () => action(async () => {

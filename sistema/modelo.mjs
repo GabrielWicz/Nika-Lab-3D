@@ -33,8 +33,7 @@ export function saldo(data, item) {
     .reduce((total, mov) => total + mov.quantidade, 0) * 1000) / 1000;
 }
 
-export function concluir(data, pedido, dataConclusao) {
-  if (pedido.status !== 'Pendente') throw new Error('O pedido já foi processado.');
+function consumoPedido(pedido) {
   const consumo = [
     [pedido.produto, pedido.estoquePronto ? pedido.quantidade : 0],
     [pedido.filamento, pedido.estoquePronto ? 0 : pedido.gramas * pedido.quantidade],
@@ -44,6 +43,12 @@ export function concluir(data, pedido, dataConclusao) {
   for (const [item, quantidade] of consumo) {
     if (item && quantidade) totais.set(item, Math.round(((totais.get(item) || 0) + quantidade) * 1000) / 1000);
   }
+  return totais;
+}
+
+export function concluir(data, pedido, dataConclusao) {
+  if (pedido.status !== 'Pendente') throw new Error('O pedido já foi processado.');
+  const totais = consumoPedido(pedido);
   for (const [item, quantidade] of totais) {
     if (saldo(data, item) < quantidade) {
       const nome = [...data.produtos, ...data.materiais].find(registro => registro.id === item)?.nome;
@@ -51,10 +56,38 @@ export function concluir(data, pedido, dataConclusao) {
     }
   }
   for (const [item, quantidade] of totais) {
-    data.movimentos.push({ item, quantidade: -quantidade, data: dataConclusao, descricao: 'Pedido ' + pedido.codigo });
+    data.movimentos.push({ item, quantidade: -quantidade, data: dataConclusao, descricao: 'Pedido ' + pedido.codigo, pedidoId: pedido.id });
   }
   pedido.status = 'Concluído';
   pedido.conclusao = dataConclusao;
+}
+
+function movimentoDoPedido(mov, pedido) {
+  if (mov.pedidoId) return mov.pedidoId === pedido.id;
+  return mov.sinal === undefined && mov.data === pedido.conclusao &&
+    mov.descricao === 'Pedido ' + pedido.codigo && mov.quantidade === -consumoPedido(pedido).get(mov.item);
+}
+
+export function excluirRegistro(data, grupo, indice) {
+  const registro = data[grupo][indice];
+  if (!registro) throw new Error('Registro indisponível.');
+  if (grupo === 'produtos' || grupo === 'materiais') {
+    const usado = data.movimentos.some(mov => mov.item === registro.id) ||
+      data.orcamentos.some(pedido => [pedido.produto, pedido.filamento, pedido.insumo].includes(registro.id));
+    if (usado) throw new Error('Este item está vinculado a movimentações ou pedidos. Remova os vínculos antes de excluí-lo.');
+  }
+  if (grupo === 'movimentos') {
+    if (registro.pedidoId || data.orcamentos.some(p => p.status === 'Concluído' && movimentoDoPedido(registro, p))) {
+      throw new Error('Esta baixa pertence a um pedido. Exclua o pedido para devolver os itens ao estoque.');
+    }
+    if (saldo(data, registro.item) - registro.quantidade < -0.00001) {
+      throw new Error('A exclusão deixaria o saldo do item negativo.');
+    }
+  }
+  if (grupo === 'orcamentos' && registro.status === 'Concluído') {
+    data.movimentos = data.movimentos.filter(mov => !movimentoDoPedido(mov, registro));
+  }
+  data[grupo].splice(indice, 1);
 }
 
 export function dre(data, inicio, fim) {
