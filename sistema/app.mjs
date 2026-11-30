@@ -1,4 +1,6 @@
 import { calcular, centavos, concluir, dre, hoje, saldo } from './modelo.mjs';
+import { grupos, validarBackup } from './dados.mjs';
+import { baixarBackup, baixarExcel } from './relatorios.mjs';
 
 const $ = selector => document.querySelector(selector);
 const view = $('#conteudo');
@@ -7,7 +9,7 @@ const money = value => brl.format(value / 100);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[ch]);
-const date = value => value?.split('-').reverse().join('/') || '—';
+const date = value => esc(typeof value === 'string' && value ? value.split('-').reverse().join('/') : '—');
 const input = (label, name, attrs = '') => '<label>' + label + '<input name="' + name + '" ' + attrs + '></label>';
 const num = (label, name, attrs = '') => input(label, name, 'type="number" min="0" step=".01" ' + attrs);
 const select = (label, name, options) => '<label>' + label + '<select name="' + name + '">' +
@@ -21,9 +23,12 @@ const table = (columns, rows) => rows.length ? '<div class="table"><table><thead
 const details = (title, id, fields) => '<details><summary>' + title + '</summary><form id="' + id + '">' +
   fields + button('Salvar') + '</form></details>';
 const categories = { despesas: 'Despesa operacional', compras: 'Compra de insumos', equipamentos: 'Equipamentos' };
-const pages = ['DRE', 'Produtos', 'Catálogo público', 'Estoque', 'Calculadora', 'Orçamentos', 'Pedidos', 'Gastos'];
+const nuvem = Boolean($('meta[name="nika-ambiente"]'));
+const pages = ['DRE', 'Produtos', 'Catálogo público', 'Estoque', 'Calculadora', 'Orçamentos', 'Pedidos', 'Gastos', 'Dados'];
 let page = 'DRE';
 let snapshot;
+let firebase;
+let rascunho;
 let busy = false;
 let inicio = hoje().slice(0, 7) + '-01';
 let fim = hoje();
@@ -37,6 +42,8 @@ async function api(path, method = 'GET', data) {
   if (!res.ok) throw Object.assign(new Error(result.error), { status: res.status });
   return result;
 }
+
+const carregar = () => nuvem ? firebase.carregar() : api('empresa');
 
 function message(value = '') {
   $('#mensagem').textContent = value;
@@ -56,7 +63,7 @@ async function action(work, success) {
       render();
     }
     if (error.status === 409) {
-      const latest = await api('empresa').catch(() => null);
+      const latest = await carregar().catch(() => null);
       if (latest) {
         snapshot = latest;
         render();
@@ -64,7 +71,8 @@ async function action(work, success) {
         return;
       }
     }
-    message(error.message);
+    message(error.code === 'permission-denied' ? 'Esta conta precisa ser autorizada no cadastro de membros do Firestore.' :
+      error.code === 'unavailable' ? 'Conecte-se à internet para acessar os registros e salvar alterações.' : error.message);
   } finally {
     busy = false;
   }
@@ -73,7 +81,8 @@ async function action(work, success) {
 async function change(mutate, next = page) {
   const data = structuredClone(snapshot.data);
   mutate(data);
-  const { version } = await api('empresa', 'PUT', { data, version: snapshot.version });
+  const { version } = nuvem ? await firebase.salvar(snapshot, data) :
+    await api('empresa', 'PUT', { data, version: snapshot.version });
   snapshot = { version, data };
   page = next;
   render();
@@ -123,7 +132,7 @@ function renderProducts(data) {
     num('Custo de produção por unidade (R$)', 'custo', 'required') + num('Preço de venda (R$)', 'preco', 'required')) +
     table(['Produto', 'SKU', 'Custo unitário', 'Preço', 'Em estoque', ''], data.produtos.map(product => [
       esc(product.nome), esc(product.sku), money(product.custo), money(product.preco), saldo(data, product.id),
-      '<button data-edit="' + product.id + '">Editar</button>'
+      '<button data-edit="' + esc(product.id) + '">Editar</button>'
     ]));
   let editId;
   view.querySelectorAll('[data-edit]').forEach(el => el.onclick = () => {
@@ -149,6 +158,10 @@ function renderProducts(data) {
 }
 
 function renderCatalog() {
+  if (nuvem) {
+    view.innerHTML += '<p class="card">Para atualizar o catálogo público, use o cadastro no sistema local e publique a pasta do catálogo na hospedagem dele.</p>';
+    return;
+  }
   view.innerHTML += details('Adicionar produto ao catálogo', 'produto-catalogo',
     input('Nome', 'name', 'required maxlength="160"') +
     select('Categoria', 'cat', ['Empresas', 'Brinquedos', 'Presentes', 'Utensílios', 'Natal'].map(cat => [cat, cat])) +
@@ -188,7 +201,7 @@ function renderStock(data) {
     ])) + '<h2>Movimentações</h2>' + table(['Data', 'Item', 'Quantidade', 'Descrição'],
     data.movimentos.slice().reverse().map(mov => {
       const item = items.find(record => record.id === mov.item);
-      return [date(mov.data), esc(item?.nome), mov.quantidade + ' ' + unit(item), esc(mov.descricao)];
+      return [date(mov.data), esc(item?.nome), esc(mov.quantidade) + ' ' + unit(item), esc(mov.descricao)];
     }));
   onForm('#material', fields => change(store => store.materiais.push({ id: crypto.randomUUID(), ...fields, nome: fields.nome.trim() })));
   if (items.length) {
@@ -204,6 +217,8 @@ function renderStock(data) {
 }
 
 function renderCalculator(data) {
+  view.innerHTML += '<details><summary>Calculadora avançada</summary>' +
+    '<iframe id="calculadora-avancada" title="Calculadora de preços 3D" src="/calculadora.html?integrada=1" loading="lazy"></iframe></details>';
   view.innerHTML += '<section class="card"><form id="calculo">' +
     input('Cliente', 'cliente', 'required maxlength="160"') +
     select('Produto cadastrado', 'produto', [['', 'Personalizado'], ...records(data.produtos)]) +
@@ -222,6 +237,9 @@ function renderCalculator(data) {
     '<label class="wide">Condições comerciais<textarea name="condicoes" maxlength="1500" placeholder="Prazo, pagamento ou entrega"></textarea></label>' +
     '<output id="resultado" class="wide" aria-live="polite"></output>' + button('Salvar orçamento') + '</form></section>';
   const form = $('#calculo');
+  if (rascunho) {
+    for (const [key, value] of Object.entries(rascunho)) form.elements[key].value = value;
+  }
   const fieldsFor = fields => ({
     ...fields,
     quantidade: Number(fields.quantidade), gramas: Number(fields.gramas),
@@ -256,15 +274,36 @@ function renderCalculator(data) {
     if (result.valor <= 0 || !Number.isSafeInteger(result.total)) throw new Error('Informe um preço de venda válido.');
     const codigo = String(store.orcamentos.length + 1).padStart(4, '0');
     store.orcamentos.push({ ...fields, ...result, codigo, id: crypto.randomUUID(), criado: hoje(), status: 'Orçamento' });
-  }, 'Orçamentos'));
+  }, 'Orçamentos').then(() => { rascunho = undefined; }));
 }
+
+window.addEventListener('message', event => {
+  const frame = $('#calculadora-avancada');
+  const form = $('#calculo');
+  if (!snapshot || !frame || !form || event.origin !== location.origin ||
+      event.source !== frame.contentWindow || event.data?.tipo !== 'nika-orcamento') return;
+  const { nome, quantidade, peso, custo, preco } = event.data;
+  if (typeof nome !== 'string' || !Number.isSafeInteger(quantidade) || quantidade < 1 || quantidade > 1_000_000 ||
+      ![peso, custo, preco].every(value => Number.isFinite(value) && value >= 0) || preco <= 0) {
+    message('Revise a quantidade e o preço na calculadora avançada.');
+    return;
+  }
+  rascunho = { descricao: nome.slice(0, 240), quantidade, gramas: (peso / quantidade).toFixed(3),
+    extras: custo.toFixed(2), preco: preco.toFixed(2), origem: 'producao',
+    produto: '', kg: '', horas: '', custoHora: '' };
+  for (const [key, value] of Object.entries(rascunho)) form.elements[key].value = value;
+  frame.closest('details').open = false;
+  form.dispatchEvent(new Event('input'));
+  form.elements.cliente.focus();
+  message('Cálculo importado. Informe o cliente e confira as embalagens e o filamento para baixa.');
+});
 
 function printQuote(order) {
   const page = $('#impressao');
-  page.innerHTML = '<h1>Nika Lab 3D</h1><h2>Orçamento ' + order.codigo + '</h2><p>Cliente · ' +
+  page.innerHTML = '<h1>Nika Lab 3D</h1><h2>Orçamento ' + esc(order.codigo) + '</h2><p>Cliente · ' +
     esc(order.cliente) + '</p><p>Emissão · ' + date(order.criado) + (order.validade ? ' | Validade · ' + date(order.validade) : '') +
     '</p>' + table(['Descrição', 'Quantidade', 'Valor unitário', 'Total'], [[
-      esc(order.descricao), order.quantidade, money(order.valor), money(order.total)
+      esc(order.descricao), esc(order.quantidade), money(order.valor), money(order.total)
     ]]) + '<p><strong>Total ' + money(order.total) + '</strong></p>' +
     (order.condicoes ? '<h2>Condições comerciais</h2><p>' + esc(order.condicoes).replace(/\r?\n/g, '<br>') + '</p>' : '');
   const title = document.title;
@@ -281,11 +320,11 @@ function printQuote(order) {
 function renderOrders(data, quotes) {
   const list = data.orcamentos.filter(item => (item.status === 'Orçamento') === quotes).slice().reverse();
   view.innerHTML += table(['Nº', 'Cliente e descrição', 'Qtd.', 'Total', 'Status', 'Ações'], list.map(item => [
-    item.codigo, esc(item.cliente) + '<br>' + esc(item.descricao), item.quantidade, money(item.total), esc(item.status),
-    '<button data-action="pdf" data-id="' + item.id + '">PDF</button>' +
-      (quotes ? '<button data-action="pedido" data-id="' + item.id + '">Criar pedido</button>' : '') +
-      (item.status === 'Pendente' ? '<button data-action="concluir" data-id="' + item.id + '">Concluir</button>' +
-        '<button data-action="cancelar" data-id="' + item.id + '">Cancelar</button>' : '')
+    esc(item.codigo), esc(item.cliente) + '<br>' + esc(item.descricao), esc(item.quantidade), money(item.total), esc(item.status),
+    '<button data-action="pdf" data-id="' + esc(item.id) + '">PDF</button>' +
+      (quotes ? '<button data-action="pedido" data-id="' + esc(item.id) + '">Criar pedido</button>' : '') +
+      (item.status === 'Pendente' ? '<button data-action="concluir" data-id="' + esc(item.id) + '">Concluir</button>' +
+        '<button data-action="cancelar" data-id="' + esc(item.id) + '">Cancelar</button>' : '')
   ]));
   view.querySelectorAll('[data-action]').forEach(el => el.onclick = () => {
     const { id, action: type } = el.dataset;
@@ -309,17 +348,41 @@ function renderExpenses(data) {
   onForm('#gasto', fields => change(store => store.gastos.push({ ...fields, valor: centavos(fields.valor) })));
 }
 
+function renderData(data) {
+  const podeImportar = grupos.every(grupo => !data[grupo].length);
+  view.innerHTML += '<section class="card"><div class="actions"><button id="backup">Baixar backup JSON</button>' +
+    '<button id="excel">Exportar Excel</button>' +
+    (nuvem ? '<button id="atualizar">Atualizar dados</button>' : '') + '</div></section>';
+  if (podeImportar) view.innerHTML += details('Importar backup para o banco vazio', 'importar',
+    input('Arquivo JSON', 'backup', 'type="file" accept=".json,application/json" required'));
+  $('#backup').onclick = () => action(async () => baixarBackup((await carregar()).data), '');
+  $('#excel').onclick = () => action(async () => baixarExcel((await carregar()).data, inicio, fim), '');
+  if (nuvem) $('#atualizar').onclick = () => action(async () => { snapshot = await carregar(); render(); }, 'Dados atualizados.');
+  if (!podeImportar) return;
+  onForm('#importar', async ({ backup }) => {
+    const dados = validarBackup(JSON.parse(await backup.text()));
+    await change(store => {
+      if (grupos.some(grupo => store[grupo].length)) throw new Error('A importação requer um banco vazio.');
+      Object.assign(store, dados);
+    });
+  }, 'Backup importado.');
+}
+
 function render() {
   $('#nav').hidden = !snapshot;
   $('#sair').hidden = !snapshot;
   $('#impressao').hidden = true;
   if (!snapshot) {
     view.innerHTML = '<section class="card login"><h1>Entrar no sistema</h1><form id="login">' +
+      (nuvem ? input('E-mail', 'email', 'type="email" autocomplete="username" required') : '') +
       input('Senha', 'senha', 'type="password" autocomplete="current-password" required class="wide"') +
-      button('Entrar') + '</form></section>';
+      button('Entrar', nuvem && !firebase ? 'disabled' : '') + '</form></section>';
     return onForm('#login', async fields => {
-      await api('login', 'POST', fields);
-      snapshot = await api('empresa');
+      if (nuvem) snapshot = await firebase.entrar(fields.email, fields.senha);
+      else {
+        await api('login', 'POST', fields);
+        snapshot = await carregar();
+      }
       render();
     }, '');
   }
@@ -335,20 +398,29 @@ function render() {
   const { data } = snapshot;
   const handlers = {
     DRE: renderDre, Produtos: renderProducts, 'Catálogo público': renderCatalog, Estoque: renderStock, Calculadora: renderCalculator,
-    Orçamentos: store => renderOrders(store, true), Pedidos: store => renderOrders(store, false), Gastos: renderExpenses
+    Orçamentos: store => renderOrders(store, true), Pedidos: store => renderOrders(store, false), Gastos: renderExpenses,
+    Dados: renderData
   };
   handlers[page](data);
 }
 
 $('#sair').onclick = () => action(async () => {
-  await api('logout', 'POST');
+  if (nuvem) await firebase.sair();
+  else await api('logout', 'POST');
   snapshot = undefined;
+  rascunho = undefined;
   page = 'DRE';
   render();
 }, '');
 try {
-  snapshot = await api('empresa');
+  if (nuvem) {
+    render();
+    firebase = await (await import('./firebase.mjs')).conectar();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(console.error);
+  }
+  snapshot = await carregar();
 } catch (error) {
-  if (error.status !== 401) message(error.message);
+  if (error.status !== 401) message(error.code === 'permission-denied' ?
+    'Esta conta precisa ser autorizada no cadastro de membros do Firestore.' : error.message);
 }
 render();

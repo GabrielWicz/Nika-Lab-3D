@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function membro() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/membros/$(request.auth.uid));
+    }
+    function controle() {
+      return /databases/$(database)/documents/gestao/nika;
+    }
+    match /gestao/nika {
+      function versaoValida() {
+        return request.resource.data.keys().hasOnly(['version'])
+          && request.resource.data.version is int;
+      }
+      allow get: if membro();
+      allow create: if membro() && versaoValida() && request.resource.data.version == 1;
+      allow update: if membro() && versaoValida()
+        && request.resource.data.version == resource.data.version + 1;
+      match /{grupo}/{id} {
+        function grupoDeGestao() {
+          return grupo in ['produtos', 'materiais', 'movimentos', 'orcamentos', 'gastos'];
+        }
+        allow read: if membro() && grupoDeGestao();
+        allow create, update: if membro() && grupoDeGestao() && id.matches('^[0-9]{10}$')
+          && getAfter(controle()).data.version == (exists(controle()) ? get(controle()).data.version + 1 : 1);
+      }
+    }
+  }
+}
