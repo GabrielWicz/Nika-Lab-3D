@@ -10,8 +10,10 @@ service cloud.firestore {
     }
     match /gestao/nika {
       function versaoValida() {
-        return request.resource.data.keys().hasOnly(['version'])
-          && request.resource.data.version is int;
+        return request.resource.data.keys().hasOnly(['version', 'modelo'])
+          && request.resource.data.version is int
+          && (request.resource.data.get('modelo', 0) == 2 ||
+            (!request.resource.data.keys().hasAny(['modelo']) && (!exists(controle()) || resource.data.get('modelo', 0) == 0)));
       }
       allow get: if membro();
       allow create: if membro() && versaoValida() && request.resource.data.version == 1;
@@ -22,7 +24,8 @@ service cloud.firestore {
           return grupo in ['produtos', 'materiais', 'movimentos', 'orcamentos', 'gastos'];
         }
         allow read: if membro() && grupoDeGestao();
-        allow create, update: if membro() && grupoDeGestao() && id.matches('^[0-9]{10}$')
+        allow create, update, delete: if membro() && grupoDeGestao()
+          && id.matches('^([0-9]{10}|v[0-9]{16}-[0-9]{10})$')
           && getAfter(controle()).data.version == (exists(controle()) ? get(controle()).data.version + 1 : 1);
       }
     }

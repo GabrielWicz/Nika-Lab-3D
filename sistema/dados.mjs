@@ -1,17 +1,22 @@
 export const grupos = ['produtos', 'materiais', 'movimentos', 'orcamentos', 'gastos'];
 export const vazio = () => Object.fromEntries(grupos.map(grupo => [grupo, []]));
-export const chave = index => String(index).padStart(10, '0');
 export const conflito = () => Object.assign(new Error('Outra sessão salvou alterações. Atualize os dados e tente novamente.'), { status: 409 });
+export const semChave = ({ _doc, ...registro }) => registro;
 
-export function alteracoes(antes, depois) {
+export function alteracoes(antes, depois, versao) {
   const writes = [];
+  const prefixo = 'v' + String(versao).padStart(16, '0') + '-';
   for (const grupo of grupos) {
-    if (depois[grupo].length < antes[grupo].length) throw new Error('A operação removeria registros existentes.');
+    const existentes = new Map(antes[grupo].map(registro => [registro._doc, registro]));
     depois[grupo].forEach((registro, index) => {
-      if (JSON.stringify(registro) !== JSON.stringify(antes[grupo][index])) {
-        writes.push({ grupo, id: chave(index), registro });
+      const anterior = existentes.get(registro._doc);
+      registro._doc ??= prefixo + String(index).padStart(10, '0');
+      existentes.delete(registro._doc);
+      if (JSON.stringify(registro) !== JSON.stringify(anterior)) {
+        writes.push({ grupo, id: registro._doc, registro: semChave(registro) });
       }
     });
+    for (const id of existentes.keys()) writes.push({ grupo, id });
   }
   return writes;
 }
@@ -43,5 +48,5 @@ export function validarBackup(backup) {
     data.gastos.every(g => texto(g.descricao) && dataIso(g.data) && valor(g.valor) &&
       ['despesas', 'compras', 'equipamentos'].includes(g.tipo));
   if (!valid) throw new Error('O backup contém registros inválidos ou referências ausentes.');
-  return Object.fromEntries(grupos.map(grupo => [grupo, data[grupo]]));
+  return Object.fromEntries(grupos.map(grupo => [grupo, data[grupo].map(semChave)]));
 }

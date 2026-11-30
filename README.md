@@ -15,7 +15,7 @@ O catálogo público é uma vitrine de fotos e descrições para clientes. A aba
 
 O cadastro de novos itens da vitrine fica em `catalogo/produtos-adicionados.js`. Cada item contém `cat` (categoria), `sub` (subcategoria), `name` (nome), `desc` (descrição) e `images` (lista de caminhos relativos, como `assets/chaveiro.webp`). Coloque as fotos em `catalogo/assets/` e abra `catalogo/index.html` para conferir o resultado.
 
-Para disponibilizar o produto aos clientes, publique novamente a pasta `catalogo/` na hospedagem da vitrine. A aba **Catálogo público** da gestão online explica essa separação, e o cadastro de um SKU na aba **Produtos** fica restrito à gestão.
+Para disponibilizar o produto aos clientes, publique novamente a pasta `catalogo/` na hospedagem da vitrine. O cadastro de um SKU na aba **Produtos** fica restrito à gestão.
 
 ## Calculadora avulsa
 
@@ -34,6 +34,8 @@ A gestão da Nika Lab 3D está disponível em [sistema-nika-lab.web.app](https:/
 5. Em **Gastos**, lance despesas operacionais, compras de insumos e equipamentos. Registre as quantidades adquiridas em **Estoque**. Em **DRE**, selecione o período para consultar receita, unidades vendidas, custos, lucros e margens.
 
 A DRE gerencial reconhece receita e custos na data de conclusão do pedido. O lucro bruto desconta os custos de produção e embalagem. O lucro líquido desconta também as despesas operacionais. Compras de insumos e equipamentos aparecem separadamente. Para equipamento, a V1 registra o desembolso sem calcular depreciação.
+
+Use **Excluir** nas tabelas de produtos, insumos, movimentações, orçamentos, pedidos e gastos. Excluir um pedido concluído retira a venda da DRE e devolve ao estoque os itens baixados por ele. Produtos e insumos vinculados a pedidos ou movimentações exigem remover os vínculos primeiro. Em movimentações manuais, a exclusão deve preservar um saldo igual ou superior a zero.
 
 ### Acesso, instalação e publicação
 
