@@ -1,10 +1,9 @@
-:root { font-family: system-ui, sans-serif; color: #172121; background: #f2f6f4; --accent: #006b56; --line: #d9e5e0; --surface: white; --selection: #dff2e9; }
+:root { font-family: system-ui, sans-serif; color: var(--nika-grafite); background: var(--nika-marfim); --accent: var(--nika-violeta-escuro); --line: #d8cec8; --surface: #fcfaf9; --selection: #eee6ff; }
 * { box-sizing: border-box; }
 body { margin: 0; }
-header { min-height: 70px; padding: 14px clamp(16px, 4vw, 48px); background: #122926; color: white; display: flex; align-items: center; gap: 12px; }
-header button { margin-left: auto; background: transparent; color: white; border-color: #71938a; }
-.brand { padding: 6px 9px; background: #dcfaed; color: #12322c; border-radius: 8px; font-weight: 900; }
-.brand span { color: var(--accent); }
+header { min-height: 70px; padding: 14px clamp(16px, 4vw, 48px); background: var(--nika-grafite); color: var(--nika-marfim); display: flex; align-items: center; gap: 12px; border-bottom: 2px solid var(--nika-violeta); }
+header button { margin-left: auto; background: transparent; color: var(--nika-marfim); border-color: #665e73; }
+.brand { display: block; width: 142px; max-width: 55vw; height: auto; }
 #layout { max-width: 1440px; margin: auto; display: grid; grid-template-columns: auto minmax(0, 1fr); }
 nav { width: 210px; padding: 24px 14px; border-right: 1px solid var(--line); }
 nav button { display: block; width: 100%; text-align: left; margin: 4px 0; background: transparent; border-color: transparent; }
@@ -34,7 +33,7 @@ td button { margin: 3px; }
 .cards .card { margin-bottom: 0; min-height: 92px; }
 .card strong { display: block; font-size: 1.35rem; margin-top: 6px; }
 .login { max-width: 420px; margin: 6vh auto; }
-#mensagem { background: #fff4d7; color: #382b0c; border-radius: 8px; padding: 12px; }
+#mensagem { background: var(--nika-nude); color: var(--nika-grafite); border-radius: 8px; padding: 12px; }
 [hidden] { display: none !important; }
 @media (max-width: 740px) {
   #layout { display: block; }
@@ -42,8 +41,8 @@ td button { margin: 3px; }
   nav button { width: auto; white-space: nowrap; }
 }
 @media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; background: #111d1c; color: #e1efeb; --surface: #172925; --line: #39534c; --accent: #83dec0; --selection: #203d35; }
-  .primary { color: #10231d; }
+  :root { color-scheme: dark; background: var(--nika-grafite); color: var(--nika-marfim); --surface: #1e1b25; --line: #4c4459; --accent: var(--nika-violeta); --selection: #322642; }
+  .primary { color: var(--nika-grafite); }
 }
 @media print {
   :root { color-scheme: light; --surface: white; --line: #d9e5e0; }
