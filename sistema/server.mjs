@@ -25,6 +25,7 @@ const files = new Map([
   ['/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json']],
   ['/icone.png', ['icone.png', 'image/png']], ['/icone-grande.png', ['icone-grande.png', 'image/png']],
   ['/identidade.css', ['identidade.css', 'text/css']], ['/nika-lab-logo.png', ['nika-lab-logo.png', 'image/png']],
+  ['/nika-lab-logo-sol.png', ['nika-lab-logo-sol.png', 'image/png']],
   ['/calculadora.html', ['calculadora.html', 'text/html']]
 ]);
 const secure = process.env.NIKA_HTTPS === '1' ? '; Secure' : '';
