@@ -1,6 +1,25 @@
 export const centavos = value => Math.round(Number(value || 0) * 100);
 export const hoje = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
+export function definirSku(produtos, informado, id) {
+  const numerico = /^\d{1,5}$/;
+  const chaveSku = sku => numerico.test(sku) ? String(Number(sku)) : sku.toUpperCase();
+  const usados = new Set(produtos.filter(produto => produto.id !== id)
+    .map(produto => chaveSku((produto.sku ?? '').trim())));
+  const atual = produtos.find(produto => produto.id === id)?.sku?.trim();
+  const sku = informado.trim() || atual;
+  if (sku) {
+    if (sku !== atual && !numerico.test(sku)) throw new Error('Use até cinco dígitos no SKU.');
+    if (usados.has(chaveSku(sku))) throw new Error('Este SKU já está em uso.');
+    return sku;
+  }
+  for (let numero = 1; numero <= 99999; numero++) {
+    const codigo = String(numero);
+    if (!usados.has(codigo)) return codigo;
+  }
+  throw new Error('Todos os SKUs sequenciais de até cinco dígitos estão em uso.');
+}
+
 export function calcular({ quantidade, gramas, kg, horas, custoHora, extras, embalagem, margem, preco }) {
   const custoProduto = centavos(gramas * kg / 1000 + horas * custoHora + extras);
   const custoEmbalagem = centavos(embalagem);

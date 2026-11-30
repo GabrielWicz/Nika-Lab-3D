@@ -1,4 +1,4 @@
-import { calcular, centavos, concluir, dre, hoje, saldo } from './modelo.mjs';
+import { calcular, centavos, concluir, definirSku, dre, hoje, saldo } from './modelo.mjs';
 import { grupos, validarBackup } from './dados.mjs';
 import { baixarBackup, baixarExcel } from './relatorios.mjs';
 
@@ -128,13 +128,15 @@ function renderDre(data) {
 
 function renderProducts(data) {
   view.innerHTML += details('Cadastrar produto', 'produto',
-    input('Nome', 'nome', 'required maxlength="160"') + input('SKU', 'sku', 'maxlength="60"') +
+    input('Nome', 'nome', 'required maxlength="160"') +
+    input('SKU (código interno)', 'sku', 'inputmode="numeric" placeholder="Gerado se estiver vazio" aria-describedby="sku-ajuda"') +
     num('Custo de produção por unidade (R$)', 'custo', 'required') + num('Preço de venda (R$)', 'preco', 'required')) +
     table(['Produto', 'SKU', 'Custo unitário', 'Preço', 'Em estoque', ''], data.produtos.map(product => [
       esc(product.nome), esc(product.sku), money(product.custo), money(product.preco), saldo(data, product.id),
       '<button data-edit="' + esc(product.id) + '">Editar</button>'
     ]));
   let editId;
+  $('#produto').insertAdjacentHTML('beforeend', '<p class="wide" id="sku-ajuda">Use até cinco dígitos ou deixe em branco para gerar o próximo número livre.</p>');
   view.querySelectorAll('[data-edit]').forEach(el => el.onclick = () => {
     editId = el.dataset.edit;
     const product = data.produtos.find(item => item.id === editId);
@@ -142,15 +144,12 @@ function renderProducts(data) {
     form.closest('details').open = true;
     form.closest('details').querySelector('summary').textContent = 'Editar produto';
     for (const key of ['nome', 'sku', 'custo', 'preco']) {
-      form.elements[key].value = ['custo', 'preco'].includes(key) ? product[key] / 100 : product[key];
+      form.elements[key].value = ['custo', 'preco'].includes(key) ? product[key] / 100 : (product[key] ?? '');
     }
     form.elements.nome.focus();
   });
   onForm('#produto', fields => change(store => {
-    const sku = fields.sku.trim();
-    if (sku && store.produtos.some(item => item.id !== editId && item.sku.toLowerCase() === sku.toLowerCase())) {
-      throw new Error('Este SKU já está em uso.');
-    }
+    const sku = definirSku(store.produtos, fields.sku, editId);
     const product = { id: editId || crypto.randomUUID(), nome: fields.nome.trim(), sku, custo: centavos(fields.custo), preco: centavos(fields.preco) };
     if (editId) Object.assign(store.produtos.find(item => item.id === editId), product);
     else store.produtos.push(product);
@@ -158,10 +157,10 @@ function renderProducts(data) {
 }
 
 function renderCatalog() {
-  if (nuvem) {
-    view.innerHTML += '<p class="card">Para atualizar o catálogo público, use o cadastro no sistema local e publique a pasta do catálogo na hospedagem dele.</p>';
-    return;
-  }
+  view.innerHTML += '<section class="card"><h2>Vitrine para clientes</h2>' +
+    '<p>A aba Produtos é o cadastro interno para estoque, custos e pedidos. O catálogo público é a vitrine separada, com fotos e descrições escolhidas para os clientes.</p>' +
+    '<p>Para colocar um item na vitrine, faça o cadastro aqui na versão local e publique a pasta <code>catalogo/</code> na hospedagem do catálogo. O cadastro da vitrine é independente do SKU e do estoque.</p></section>';
+  if (nuvem) return;
   view.innerHTML += details('Adicionar produto ao catálogo', 'produto-catalogo',
     input('Nome', 'name', 'required maxlength="160"') +
     select('Categoria', 'cat', ['Empresas', 'Brinquedos', 'Presentes', 'Utensílios', 'Natal'].map(cat => [cat, cat])) +

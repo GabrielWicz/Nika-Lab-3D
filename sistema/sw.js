@@ -1,8 +1,8 @@
 const prefix = 'nika-gestao-';
-const cacheName = prefix + '2';
+const cacheName = prefix + '3';
 const assets = ['/', '/index.html', '/style.css', '/app.mjs', '/modelo.mjs', '/dados.mjs',
   '/relatorios.mjs', '/firebase.mjs', '/manifest.webmanifest', '/icone.png', '/icone-grande.png',
-  '/calculadora.html?integrada=1', '/identidade.css', '/nika-lab-logo.png'];
+  '/calculadora.html?integrada=1', '/identidade.css', '/nika-lab-logo.png', '/nika-lab-logo-sol.png'];
 const allowed = new Set(assets);
 
 self.addEventListener('install', event => {
