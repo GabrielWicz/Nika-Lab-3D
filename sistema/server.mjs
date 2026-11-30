@@ -24,7 +24,8 @@ const files = new Map([
   ['/dados.mjs', ['dados.mjs', 'text/javascript']], ['/relatorios.mjs', ['relatorios.mjs', 'text/javascript']],
   ['/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json']],
   ['/icone.png', ['icone.png', 'image/png']], ['/icone-grande.png', ['icone-grande.png', 'image/png']],
-  ['/calculadora.html', ['../Calculadora/index.html', 'text/html']]
+  ['/identidade.css', ['identidade.css', 'text/css']], ['/nika-lab-logo.png', ['nika-lab-logo.png', 'image/png']],
+  ['/calculadora.html', ['calculadora.html', 'text/html']]
 ]);
 const secure = process.env.NIKA_HTTPS === '1' ? '; Secure' : '';
 const cookie = 'Path=/; HttpOnly; SameSite=Strict' + secure;
@@ -45,7 +46,7 @@ createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const path = req.url.split('?')[0];
-  const calculatorPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'";
+  const calculatorPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.sheetjs.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src 'self' blob:; frame-ancestors 'self'; base-uri 'none'";
   const appPolicy = "default-src 'self'; script-src 'self' https://cdn.sheetjs.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
   res.setHeader('Content-Security-Policy', path === '/calculadora.html' ? calculatorPolicy : appPolicy);
   const json = (status, data) => {

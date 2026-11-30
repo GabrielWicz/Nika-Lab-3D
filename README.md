@@ -2,7 +2,10 @@
 
 - [Catálogo público](catalogo/index.html) · página de produtos, imagens publicadas, originais e arquivo ZIP.
 - [Sistema interno](sistema/) · produtos, estoque, calculadora, orçamentos, pedidos, gastos e DRE.
-- [Calculadora avançada](Calculadora/index.html) · precificação por lote, integrada à tela **Calculadora** da gestão.
+- [Calculadora avulsa](Calculadora/index.html) · precificação por lote para uso separado.
+- [Calculadora da gestão](sistema/calculadora.html) · cópia integrada que transfere o cálculo para o orçamento.
+
+A gestão e as duas calculadoras usam a paleta em `sistema/identidade.css` e a logo em `sistema/nika-lab-logo.png`. Os arquivos de referência ficam em `Dados Nika Lab/`. Ao alterar os cálculos, confira as duas versões para manter os resultados alinhados.
 
 Se o catálogo estiver publicado a partir da raiz do repositório, a nova rota é `/catalogo/`. Em serviços com configuração de diretório de publicação, use `catalogo` para servir a página na raiz do site.
 
