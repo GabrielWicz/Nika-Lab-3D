@@ -1,5 +1,5 @@
 const prefix = 'nika-gestao-';
-const cacheName = prefix + '7';
+const cacheName = prefix + '8';
 const assets = ['/', '/index.html', '/style.css', '/app.mjs', '/modelo.mjs', '/dados.mjs',
   '/relatorios.mjs', '/firebase.mjs', '/manifest.webmanifest', '/icone.png?v=4', '/icone-grande.png?v=4',
   '/calculadora.html?integrada=1', '/identidade.css', '/nika-lab-logo.png', '/favicon-sol.png',

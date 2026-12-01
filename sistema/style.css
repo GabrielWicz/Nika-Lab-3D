@@ -17,6 +17,17 @@ h2 { font-size: 1.15rem; margin: 0 0 16px; }
 .cards + h2 { margin-top: 24px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 #previa-pedidos:not(:empty) { margin-top: 18px; }
+#importar-pedidos { grid-template-columns: minmax(0, 1fr) auto; }
+#importar-pedidos input::file-selector-button {
+  font: inherit;
+  color: var(--accent);
+  background: var(--selection);
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 8px;
+  margin-inline-end: 8px;
+  cursor: pointer;
+}
 #calculadora-avancada { display: block; width: 100%; height: 65vh; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; }
 details, .card, .table { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin: 0 0 18px; }
 summary { cursor: pointer; font-weight: 700; line-height: 1.5; padding-block: 8px; }
@@ -69,7 +80,7 @@ td button { margin: 3px; }
 @media screen and (max-width: 640px) {
   h1 { margin-bottom: 14px; }
   details, .card { padding: 12px; margin-bottom: 14px; }
-  form { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  form, #importar-pedidos { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
   .cards .card { min-height: auto; font-size: .875rem; overflow-wrap: anywhere; }
   .card strong { font-size: clamp(1rem, 4.6vw, 1.3rem); }
