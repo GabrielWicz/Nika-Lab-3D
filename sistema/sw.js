@@ -1,6 +1,6 @@
 const prefix = 'nika-gestao-';
-const cacheName = prefix + '8';
-const assets = ['/', '/index.html', '/style.css', '/app.mjs', '/modelo.mjs', '/dados.mjs',
+const cacheName = prefix + '9';
+const assets = ['/', '/index.html', '/style.css?v=9', '/app.mjs?v=9', '/modelo.mjs', '/dados.mjs',
   '/relatorios.mjs', '/firebase.mjs', '/manifest.webmanifest', '/icone.png?v=4', '/icone-grande.png?v=4',
   '/calculadora.html?integrada=1', '/identidade.css', '/nika-lab-logo.png', '/favicon-sol.png',
   '/importar-pedidos.mjs', '/modelo-pedidos.csv'];
@@ -18,7 +18,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin ||
       !allowed.has(url.pathname + url.search)) return;
-  event.respondWith(fetch(event.request).catch(async () => {
+  event.respondWith(fetch(event.request, { cache: 'no-cache' }).catch(async () => {
     if (event.request.mode === 'navigate' && url.pathname !== '/calculadora.html') {
       return new Response('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nika Lab 3D</title><h1>Sem conexão</h1><p>Conecte-se à internet para acessar o sistema e registrar pedidos.</p><a href="/">Tentar novamente</a></html>',
         { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
