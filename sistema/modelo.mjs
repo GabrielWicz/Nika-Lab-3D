@@ -1,5 +1,6 @@
 export const centavos = value => Math.round(Number(value || 0) * 100);
 export const hoje = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+export const ultimoCodigoPedido = pedidos => pedidos.reduce((max, pedido) => Math.max(max, Number(pedido.codigo) || 0), 0);
 
 export function definirSku(produtos, informado, id) {
   const numerico = /^\d{1,5}$/;

@@ -1,0 +1,3 @@
+referencia;cliente;descricao;quantidade;preco_unitario;sku;origem;custo_unitario;embalagem_unitaria;data_pedido;condicoes
+EXEMPLO-001;Cliente Exemplo A;Chaveiro personalizado;10;12,50;;producao;4,20;0,50;2026-11-30;Entrega em cinco dias
+EXEMPLO-002;Cliente Exemplo B;Suporte de celular;2;35,00;;producao;14,50;1,00;2026-11-30;Pagamento via Pix

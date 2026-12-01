@@ -37,6 +37,25 @@ A DRE gerencial reconhece receita e custos na data de conclusão do pedido. O lu
 
 Use **Excluir** nas tabelas de produtos, insumos, movimentações, orçamentos, pedidos e gastos. Excluir um pedido concluído retira a venda da DRE e devolve ao estoque os itens baixados por ele. Produtos e insumos vinculados a pedidos ou movimentações exigem remover os vínculos primeiro. Em movimentações manuais, a exclusão deve preservar um saldo igual ou superior a zero.
 
+### Importar pedidos em lote
+
+Abra **Pedidos → Importar pedidos por planilha** e baixe o [modelo CSV com dois pedidos fictícios](sistema/modelo-pedidos.csv). Substitua as linhas de exemplo e mantenha os cabeçalhos na primeira linha. Envie um CSV UTF-8 ou salve a planilha como `.xlsx`. Para Excel, coloque os pedidos na primeira aba. O limite é de 450 pedidos e 2 MB por arquivo. Cada linha cria um pedido de um item, com a quantidade informada.
+
+| Coluna | Preenchimento |
+| --- | --- |
+| `referencia` | Obrigatória. Use um código exclusivo do pedido na origem, como `PED-001`. O importador verifica referências já registradas e repetidas no arquivo. |
+| `cliente`, `descricao` | Obrigatórias. Nome do cliente e descrição comercial do item. |
+| `quantidade`, `preco_unitario` | Obrigatórias. Quantidade inteira positiva e preço por peça em reais, com até duas casas decimais. |
+| `sku`, `origem` | Para baixar produto acabado ao concluir, use `estoque` e informe um SKU cadastrado. Use `producao` para encomendas. Esse é o padrão se a origem ficar vazia. |
+| `custo_unitario` | Custo de fabricação por peça em reais. Se ficar vazio, será usado o custo do SKU cadastrado. Para item sem SKU, preencha o custo. |
+| `embalagem_unitaria` | Custo de embalagem por peça, em reais. O padrão é zero. |
+| `data_pedido` | Use `AAAA-MM-DD` ou `DD/MM/AAAA`. Se vazio, assume a data da conferência. |
+| `condicoes` | Prazo, forma de pagamento ou observações comerciais para o PDF. |
+
+No CSV do modelo, use ponto e vírgula entre colunas. Valores em reais podem usar vírgula ou ponto decimal, sem `R$` nem separador de milhar. Se o Excel abrir o CSV em uma única coluna, importe pelo menu **Dados → De Texto/CSV** e escolha **ponto e vírgula**.
+
+Clique em **Conferir arquivo**. A prévia indica as linhas com erro ou os pedidos prontos para salvar. Após **Confirmar importação**, todo o lote entra como pendente. A receita aparece na DRE e a baixa de produto acabado ocorre somente ao concluir o pedido. Para pedidos produzidos sob encomenda, registre o consumo de filamento e embalagens na aba **Estoque**.
+
 ### Acesso, instalação e publicação
 
 Na raiz `Nika-Lab-3D/`, o arquivo `.firebaserc` seleciona o projeto `sistema-nika-lab`. O `firebase.json` configura o deploy, e `firestore.rules` e `firestore.indexes.json` definem as regras e os índices do banco. O script `scripts/preparar-firebase.mjs` copia a interface e a calculadora de `sistema/` para o pacote gerado em `.firebase-public/`. O catálogo público tem publicação própria.

@@ -14,15 +14,19 @@ export function baixarBackup(dados) {
 
 const camposEmCentavos = new Set(['custo', 'preco', 'valor', 'total', 'sugerido', 'custoProduto', 'custoEmbalagem']);
 let sheetJs;
-export async function baixarExcel(dados, inicio, fim) {
+export function carregarPlanilha() {
   sheetJs ??= new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
     script.onload = () => resolve(window.XLSX);
-    script.onerror = () => reject(new Error('Não foi possível carregar a exportação Excel.'));
+    script.onerror = () => reject(new Error('Não foi possível carregar a biblioteca de planilhas. Confira sua conexão.'));
     document.head.append(script);
   }).catch(error => { sheetJs = undefined; throw error; });
-  const XLSX = await sheetJs;
+  return sheetJs;
+}
+
+export async function baixarExcel(dados, inicio, fim) {
+  const XLSX = await carregarPlanilha();
   const livro = XLSX.utils.book_new();
   const resumo = dre(dados, inicio, fim);
   const margem = valor => resumo.receita ? valor / resumo.receita : null;

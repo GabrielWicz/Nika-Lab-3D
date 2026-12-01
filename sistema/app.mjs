@@ -1,6 +1,7 @@
-import { calcular, centavos, concluir, definirSku, dre, excluirRegistro, hoje, saldo } from './modelo.mjs';
+import { calcular, centavos, concluir, definirSku, dre, excluirRegistro, hoje, saldo, ultimoCodigoPedido } from './modelo.mjs';
 import { grupos, validarBackup } from './dados.mjs';
 import { baixarBackup, baixarExcel } from './relatorios.mjs';
+import { importarPedidos, lerPlanilhaPedidos, limitePedidos, prepararPedidos } from './importar-pedidos.mjs';
 
 const $ = selector => document.querySelector(selector);
 const view = $('#conteudo');
@@ -16,9 +17,11 @@ const select = (label, name, options) => '<label>' + label + '<select name="' + 
   options.map(([id, title]) => '<option value="' + esc(id) + '">' + esc(title) + '</option>').join('') + '</select></label>';
 const records = list => list.map(item => [item.id, item.nome]);
 const button = (label, attrs = '') => '<button class="primary" ' + attrs + '>' + label + '</button>';
-const table = (columns, rows) => rows.length ? '<div class="table"><table><thead><tr>' +
+const table = (columns, rows) => rows.length ? '<div class="table"><table role="table"><thead role="rowgroup"><tr role="row">' +
   columns.map(label => '<th scope="col">' + label + '</th>').join('') +
-  '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(cell => '<td>' + cell + '</td>').join('') + '</tr>').join('') +
+  '</tr></thead><tbody role="rowgroup">' + rows.map(row => '<tr role="row">' + row.map((cell, index) =>
+    '<td role="cell"><span class="cell-label" aria-hidden="true">' + columns[index] +
+    '</span><div class="cell-value">' + cell + '</div></td>').join('') + '</tr>').join('') +
   '</tbody></table></div>' : '<p class="card">Nenhum registro.</p>';
 const details = (title, id, fields) => '<details><summary>' + title + '</summary><form id="' + id + '">' +
   fields + button('Salvar') + '</form></details>';
@@ -29,6 +32,7 @@ let page = 'DRE';
 let snapshot;
 let firebase;
 let rascunho;
+let observadorCalculadora;
 let busy = false;
 let inicio = hoje().slice(0, 7) + '-01';
 let fim = hoje();
@@ -227,6 +231,17 @@ function renderCalculator(data) {
     '<label class="wide">Condições comerciais<textarea name="condicoes" maxlength="1500" placeholder="Prazo, pagamento ou entrega"></textarea></label>' +
     '<output id="resultado" class="wide" aria-live="polite"></output>' + button('Salvar orçamento') + '</form></section>';
   const form = $('#calculo');
+  const frame = $('#calculadora-avancada');
+  frame.addEventListener('load', () => {
+    const body = frame.contentDocument?.body;
+    if (!body || !frame.isConnected) return;
+    observadorCalculadora?.disconnect();
+    observadorCalculadora = new ResizeObserver(() => {
+      const height = Math.ceil(body.getBoundingClientRect().height);
+      if (height > 0) frame.style.height = height + 2 + 'px';
+    });
+    observadorCalculadora.observe(body);
+  });
   if (rascunho) {
     for (const [key, value] of Object.entries(rascunho)) form.elements[key].value = value;
   }
@@ -262,7 +277,7 @@ function renderCalculator(data) {
     if (fields.insumo && !fields.unidadesEmbalagem) throw new Error('Informe o consumo de insumo por peça.');
     const result = calcular(fields);
     if (result.valor <= 0 || !Number.isSafeInteger(result.total)) throw new Error('Informe um preço de venda válido.');
-    const ultimo = store.orcamentos.reduce((max, pedido) => Math.max(max, Number(pedido.codigo) || 0), 0);
+    const ultimo = ultimoCodigoPedido(store.orcamentos);
     const codigo = String(ultimo + 1).padStart(4, '0');
     store.orcamentos.push({ ...fields, ...result, codigo, id: crypto.randomUUID(), criado: hoje(), status: 'Orçamento' });
   }, 'Orçamentos').then(() => { rascunho = undefined; }));
@@ -308,16 +323,46 @@ function printQuote(order) {
   }
 }
 
+function renderImportacao(data) {
+  view.querySelector('h1').insertAdjacentHTML('afterend', '<details><summary>Importar pedidos por planilha</summary>' +
+    '<p><a href="/modelo-pedidos.csv" download>Baixar modelo CSV com exemplos</a></p>' +
+    '<p>Envie um CSV ou XLSX com até ' + limitePedidos +
+    ' pedidos. Cada linha cria um pedido pendente. Troque os exemplos pelos seus dados.</p>' +
+    '<form id="importar-pedidos">' + input('Arquivo de pedidos', 'arquivo', 'type="file" accept=".csv,.xlsx" required') +
+    button('Conferir arquivo') + '</form><section id="previa-pedidos" aria-live="polite"></section></details>');
+  const previa = $('#previa-pedidos');
+  const campoArquivo = $('#importar-pedidos').elements.arquivo;
+  campoArquivo.onchange = () => previa.replaceChildren();
+  onForm('#importar-pedidos', async () => {
+    previa.replaceChildren();
+    const arquivo = campoArquivo.files[0];
+    const dia = hoje();
+    const linhas = await lerPlanilhaPedidos(arquivo);
+    if (campoArquivo.files[0] !== arquivo) return;
+    const { pedidos, erros } = prepararPedidos(linhas, data, dia);
+    previa.innerHTML = erros.length
+      ? '<p>Corrija o arquivo antes de importar.</p><ul>' + erros.map(erro => '<li>' + esc(erro) + '</li>').join('') + '</ul>'
+      : '<h2>Prévia de ' + pedidos.length + (pedidos.length === 1 ? ' pedido' : ' pedidos') + '</h2>' +
+        table(['Referência', 'Cliente', 'Descrição', 'Quantidade', 'Total'], pedidos.map(pedido => [
+          esc(pedido.referenciaImportacao), esc(pedido.cliente), esc(pedido.descricao), pedido.quantidade, money(pedido.total)
+        ])) + button('Confirmar importação', 'id="confirmar-pedidos" type="button"');
+    if (!erros.length) $('#confirmar-pedidos').onclick = () => action(
+      () => change(store => importarPedidos(linhas, store, dia)), 'Importação concluída.');
+  }, '');
+}
+
 function renderOrders(data, quotes) {
   const list = data.orcamentos.filter(item => (item.status === 'Orçamento') === quotes).slice().reverse();
   view.innerHTML += table(['Nº', 'Cliente e descrição', 'Qtd.', 'Total', 'Status', 'Ações'], list.map(item => [
-    esc(item.codigo), esc(item.cliente) + '<br>' + esc(item.descricao), esc(item.quantidade), money(item.total), esc(item.status),
+    esc(item.codigo) + (item.referenciaImportacao ? '<br><small>' + esc(item.referenciaImportacao) + '</small>' : ''),
+    esc(item.cliente) + '<br>' + esc(item.descricao), esc(item.quantidade), money(item.total), esc(item.status),
     '<button data-action="pdf" data-id="' + esc(item.id) + '">PDF</button>' +
       (quotes ? '<button data-action="pedido" data-id="' + esc(item.id) + '">Criar pedido</button>' : '') +
       (item.status === 'Pendente' ? '<button data-action="concluir" data-id="' + esc(item.id) + '">Concluir</button>' +
         '<button data-action="cancelar" data-id="' + esc(item.id) + '">Cancelar</button>' : '') +
       botaoExcluir('orcamentos', data.orcamentos.indexOf(item))
   ]));
+  if (!quotes) renderImportacao(data);
   view.querySelectorAll('[data-action]').forEach(el => el.onclick = () => {
     const { id, action: type } = el.dataset;
     if (type === 'pdf') return printQuote(list.find(item => item.id === id));
@@ -362,7 +407,9 @@ function renderData(data) {
 }
 
 function render() {
+  observadorCalculadora?.disconnect();
   $('#nav').hidden = !snapshot;
+  $('#menu').hidden = !snapshot;
   $('#sair').hidden = !snapshot;
   $('#impressao').hidden = true;
   if (!snapshot) {
@@ -384,10 +431,13 @@ function render() {
   $('#nav').querySelectorAll('button').forEach(el => el.onclick = () => {
     if (busy) return;
     page = el.dataset.page;
+    fecharMenu();
     message();
     render();
+    view.querySelector('h1').focus();
+    window.scrollTo(0, 0);
   });
-  view.innerHTML = '<h1>' + page + '</h1>';
+  view.innerHTML = '<h1 tabindex="-1">' + page + '</h1>';
   const { data } = snapshot;
   const handlers = {
     DRE: renderDre, Produtos: renderProducts, Estoque: renderStock, Calculadora: renderCalculator,
@@ -398,12 +448,29 @@ function render() {
   vincularExclusao(data);
 }
 
+const menu = $('#menu');
+const nav = $('#nav');
+function fecharMenu() {
+  menu.setAttribute('aria-expanded', 'false');
+  nav.classList.remove('menu-aberto');
+}
+menu.onclick = () => {
+  const aberto = nav.classList.toggle('menu-aberto');
+  menu.setAttribute('aria-expanded', String(aberto));
+};
+nav.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !nav.classList.contains('menu-aberto')) return;
+  fecharMenu();
+  if (menu.getClientRects().length) menu.focus();
+});
+
 $('#sair').onclick = () => action(async () => {
   if (nuvem) await firebase.sair();
   else await api('logout', 'POST');
   snapshot = undefined;
   rascunho = undefined;
   page = 'DRE';
+  fecharMenu();
   render();
 }, '');
 try {
