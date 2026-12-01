@@ -418,12 +418,20 @@ function render() {
       input('Senha', 'senha', 'type="password" autocomplete="current-password" required class="wide"') +
       button('Entrar', nuvem && !firebase ? 'disabled' : '') + '</form></section>';
     return onForm('#login', async fields => {
-      if (nuvem) snapshot = await firebase.entrar(fields.email, fields.senha);
-      else {
-        await api('login', 'POST', fields);
-        snapshot = await carregar();
+      const enviar = $('#login button');
+      enviar.disabled = true;
+      enviar.textContent = 'Entrando…';
+      try {
+        if (nuvem) snapshot = await firebase.entrar(fields.email, fields.senha);
+        else {
+          await api('login', 'POST', fields);
+          snapshot = await carregar();
+        }
+        render();
+      } finally {
+        enviar.disabled = false;
+        enviar.textContent = 'Entrar';
       }
-      render();
     }, '');
   }
   $('#nav').innerHTML = pages.map(name => '<button type="button" data-page="' + name + '"' +
@@ -476,12 +484,17 @@ $('#sair').onclick = () => action(async () => {
 try {
   if (nuvem) {
     render();
-    firebase = await (await import('./firebase.mjs')).conectar();
+    const [adaptador, resposta] = await Promise.all([
+      import('./firebase.mjs'), fetch('/__/firebase/init.json')
+    ]);
+    if (!resposta.ok) throw new Error('Configure o projeto no Firebase Hosting para conectar o sistema.');
+    firebase = await adaptador.conectar(await resposta.json());
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(console.error);
   }
-  snapshot = await carregar();
+  if (!nuvem || firebase.temSessao()) snapshot = await carregar();
 } catch (error) {
   if (error.status !== 401) message(error.code === 'permission-denied' ?
     'Esta conta precisa ser autorizada no cadastro de membros do Firestore.' : error.message);
 }
-render();
+if (nuvem && !snapshot && firebase) $('#login button').disabled = false;
+else if (!nuvem || snapshot) render();

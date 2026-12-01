@@ -1,12 +1,10 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { browserSessionPersistence, initializeAuth, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { collection, doc, getDocFromServer, getDocsFromServer, getFirestore, runTransaction } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { collection, doc, getDoc, getDocs, getFirestore, runTransaction } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-lite.js';
 import { alteracoes, conflito, grupos } from './dados.mjs';
 
-export async function conectar() {
-  const config = await fetch('/__/firebase/init.json', { cache: 'no-store' });
-  if (!config.ok) throw new Error('Configure o projeto no Firebase Hosting para conectar o sistema.');
-  const app = initializeApp(await config.json());
+export async function conectar(config) {
+  const app = initializeApp(config);
   const auth = initializeAuth(app, { persistence: browserSessionPersistence });
   const db = getFirestore(app);
   const controle = doc(db, 'gestao', 'nika');
@@ -15,14 +13,14 @@ export async function conectar() {
   async function carregar() {
     if (!auth.currentUser) throw Object.assign(new Error('Entre para acessar o sistema.'), { status: 401 });
     for (let tentativa = 0; tentativa < 3; tentativa++) {
-      const version = (await getDocFromServer(controle)).data()?.version ?? 0;
+      const version = (await getDoc(controle)).data()?.version ?? 0;
       const entries = await Promise.all(grupos.map(async grupo => {
-        const query = await getDocsFromServer(collection(controle, grupo));
+        const query = await getDocs(collection(controle, grupo));
         const registros = query.docs.sort((a, b) => a.id.localeCompare(b.id))
           .map(item => ({ ...item.data(), _doc: item.id }));
         return [grupo, registros];
       }));
-      if (((await getDocFromServer(controle)).data()?.version ?? 0) === version) {
+      if (((await getDoc(controle)).data()?.version ?? 0) === version) {
         return { version, data: Object.fromEntries(entries) };
       }
     }
@@ -31,6 +29,7 @@ export async function conectar() {
 
   return {
     carregar,
+    temSessao: () => Boolean(auth.currentUser),
     async entrar(email, senha) {
       try {
         await signInWithEmailAndPassword(auth, email, senha);
