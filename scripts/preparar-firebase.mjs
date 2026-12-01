@@ -13,5 +13,6 @@ if (readdirSync(target).some(name => !expected.includes(name))) {
 }
 for (const file of files) copyFileSync(new URL('sistema/' + file, root), new URL(file, target));
 const index = new URL('index.html', target);
-writeFileSync(index, readFileSync(index, 'utf8').replace('<head>', '<head>\n  <meta name="nika-ambiente" content="firebase">'));
+writeFileSync(index, readFileSync(index, 'utf8').replace('<head>', '<head>\n  <meta name="nika-ambiente" content="firebase">' +
+  '\n  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>'));
 console.log('Arquivos do sistema preparados para o Firebase Hosting.');
