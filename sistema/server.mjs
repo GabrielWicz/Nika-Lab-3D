@@ -21,6 +21,8 @@ const files = new Map([
   ['/', ['index.html', 'text/html']], ['/app.mjs', ['app.mjs', 'text/javascript']],
   ['/modelo.mjs', ['modelo.mjs', 'text/javascript']], ['/style.css', ['style.css', 'text/css']],
   ['/dados.mjs', ['dados.mjs', 'text/javascript']], ['/relatorios.mjs', ['relatorios.mjs', 'text/javascript']],
+  ['/importar-pedidos.mjs', ['importar-pedidos.mjs', 'text/javascript']],
+  ['/modelo-pedidos.csv', ['modelo-pedidos.csv', 'text/csv']],
   ['/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json']],
   ['/icone.png', ['icone.png', 'image/png']], ['/icone-grande.png', ['icone-grande.png', 'image/png']],
   ['/identidade.css', ['identidade.css', 'text/css']], ['/nika-lab-logo.png', ['nika-lab-logo.png', 'image/png']],
