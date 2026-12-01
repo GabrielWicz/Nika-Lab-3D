@@ -324,13 +324,14 @@ function printQuote(order) {
 }
 
 function renderImportacao(data) {
-  view.querySelector('h1').insertAdjacentHTML('afterend', '<section class="card importacao-pedidos" aria-labelledby="titulo-importacao">' +
-    '<h2 id="titulo-importacao">Importar pedidos por planilha</h2>' +
+  const aberto = window.matchMedia('(max-width: 640px)').matches ? '' : ' open';
+  view.querySelector('h1').insertAdjacentHTML('afterend', '<details class="importacao-pedidos"' + aberto + '>' +
+    '<summary>Importar pedidos por planilha</summary>' +
     '<p><a href="/modelo-pedidos.csv" download>Baixar modelo CSV com exemplos</a></p>' +
     '<p>Envie um CSV ou XLSX com até ' + limitePedidos +
     ' pedidos. Cada linha cria um pedido pendente. Troque os exemplos pelos seus dados.</p>' +
     '<form id="importar-pedidos">' + input('Selecione um CSV ou Excel', 'arquivo', 'type="file" accept=".csv,.xlsx" required') +
-    button('Conferir arquivo') + '</form><section id="previa-pedidos" aria-live="polite"></section></section>');
+    button('Conferir arquivo') + '</form><section id="previa-pedidos" aria-live="polite"></section></details>');
   const previa = $('#previa-pedidos');
   const campoArquivo = $('#importar-pedidos').elements.arquivo;
   campoArquivo.onchange = () => previa.replaceChildren();
