@@ -17,6 +17,8 @@ h2 { font-size: 1.15rem; margin: 0 0 16px; }
 .cards + h2 { margin-top: 24px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 #previa-pedidos:not(:empty) { margin-top: 18px; }
+.item-manual { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; align-items: end; min-inline-size: 0; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 8px; }
+.item-manual legend { font-weight: 650; }
 #importar-pedidos { grid-template-columns: minmax(0, 1fr) auto; }
 #importar-pedidos input::file-selector-button {
   font: inherit;

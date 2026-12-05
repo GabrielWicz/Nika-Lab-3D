@@ -34,6 +34,14 @@ export function validarBackup(backup) {
   }
   const ids = [...data.produtos, ...data.materiais].map(item => item.id);
   const pedidoIds = data.orcamentos.map(item => item.id);
+  const itemValido = p => object(p) && texto(p.descricao) && valor(p.quantidade) && p.quantidade > 0 &&
+    valor(p.valor) && valor(p.total) && p.total === p.quantidade * p.valor &&
+    valor(p.custoProduto) && valor(p.custoEmbalagem) && Number.isFinite(p.gramas) && Number.isFinite(p.unidadesEmbalagem) &&
+    [p.produto, p.filamento, p.insumo].every(ref => !ref || ids.includes(ref));
+  const itensValidos = p => p.itens === undefined ? itemValido(p) :
+    Array.isArray(p.itens) && p.itens.length > 0 && p.itens.every(itemValido) &&
+    p.quantidade === p.itens.reduce((soma, item) => soma + item.quantidade, 0) &&
+    p.total === p.itens.reduce((soma, item) => soma + item.total, 0);
   const valid = ids.every(id) && new Set(ids).size === ids.length &&
     pedidoIds.every(id) && new Set(pedidoIds).size === pedidoIds.length &&
     data.produtos.every(p => texto(p.nome) && typeof p.sku === 'string' && valor(p.custo) && valor(p.preco)) &&
@@ -42,9 +50,7 @@ export function validarBackup(backup) {
     data.orcamentos.every(p => texto(p.cliente) && texto(p.descricao) && /^\d+$/.test(p.codigo) &&
       ['Orçamento', 'Pendente', 'Concluído', 'Cancelado'].includes(p.status) &&
       dataIso(p.criado) && (p.status !== 'Concluído' || dataIso(p.conclusao)) && (!p.validade || dataIso(p.validade)) &&
-      valor(p.quantidade) && p.quantidade > 0 && valor(p.valor) && valor(p.total) && p.total === p.quantidade * p.valor &&
-      valor(p.custoProduto) && valor(p.custoEmbalagem) && Number.isFinite(p.gramas) && Number.isFinite(p.unidadesEmbalagem) &&
-      [p.produto, p.filamento, p.insumo].every(ref => !ref || ids.includes(ref))) &&
+      valor(p.quantidade) && valor(p.total) && itensValidos(p)) &&
     data.gastos.every(g => texto(g.descricao) && dataIso(g.data) && valor(g.valor) &&
       ['despesas', 'compras', 'equipamentos'].includes(g.tipo));
   if (!valid) throw new Error('O backup contém registros inválidos ou referências ausentes.');

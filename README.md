@@ -35,15 +35,19 @@ A gestão da Nika Lab 3D está disponível em [sistema-nika-lab.web.app](https:/
 
 A DRE gerencial reconhece receita e custos na data de conclusão do pedido. O lucro bruto desconta os custos de produção e embalagem. O lucro líquido desconta também as despesas operacionais. Compras de insumos e equipamentos aparecem separadamente. Para equipamento, a V1 registra o desembolso sem calcular depreciação.
 
+Use **Novo pedido manual**, na aba **Pedidos**, ou **Novo orçamento manual**, na aba **Orçamentos**, para preencher os preços diretamente e adicionar vários itens. Cada item tem sua própria quantidade, preço e custo. Para usar estoque, informe o SKU do produto. Em itens sem SKU, preencha o custo unitário.
+
 Use **Excluir** nas tabelas de produtos, insumos, movimentações, orçamentos, pedidos e gastos. Excluir um pedido concluído retira a venda da DRE e devolve ao estoque os itens baixados por ele. Produtos e insumos vinculados a pedidos ou movimentações exigem remover os vínculos primeiro. Em movimentações manuais, a exclusão deve preservar um saldo igual ou superior a zero.
 
 ### Importar pedidos em lote
 
-Abra **Pedidos → Importar pedidos por planilha** e baixe o [modelo CSV com dois pedidos fictícios](sistema/modelo-pedidos.csv). Substitua as linhas de exemplo e mantenha os cabeçalhos na primeira linha. Envie um CSV UTF-8 ou salve a planilha como `.xlsx`. Para Excel, coloque os pedidos na primeira aba. O limite é de 450 pedidos e 2 MB por arquivo. Cada linha cria um pedido de um item, com a quantidade informada.
+Abra **Pedidos → Importar pedidos por planilha** e baixe o [modelo CSV com dois pedidos fictícios](sistema/modelo-pedidos.csv). Cada linha representa um item. Repita a referência para reunir vários produtos no mesmo pedido e mantenha o cliente, a data e as condições iguais nessas linhas. O modelo mostra dois itens em `EXEMPLO-001` e um em `EXEMPLO-002`.
+
+Substitua os exemplos e mantenha os cabeçalhos na primeira linha. Envie um CSV UTF-8 ou um `.xlsx` com os dados na primeira aba. O limite é de 450 linhas de itens e 2 MB por arquivo.
 
 | Coluna | Preenchimento |
 | --- | --- |
-| `referencia` | Obrigatória. Use um código exclusivo do pedido na origem, como `PED-001`. O importador verifica referências já registradas e repetidas no arquivo. |
+| `referencia` | Obrigatória. Use um código como `PED-001` em todos os itens daquele pedido. Uma referência já cadastrada na gestão bloqueia a importação. |
 | `cliente`, `descricao` | Obrigatórias. Nome do cliente e descrição comercial do item. |
 | `quantidade`, `preco_unitario` | Obrigatórias. Quantidade inteira positiva e preço por peça em reais, com até duas casas decimais. |
 | `sku`, `origem` | Para baixar produto acabado ao concluir, use `estoque` e informe um SKU cadastrado. Use `producao` para encomendas. Esse é o padrão se a origem ficar vazia. |

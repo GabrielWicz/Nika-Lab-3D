@@ -1,5 +1,5 @@
 import { grupos, semChave } from './dados.mjs';
-import { dre, hoje } from './modelo.mjs';
+import { dre, hoje, itensPedido } from './modelo.mjs';
 
 export function baixarBackup(dados) {
   const registros = Object.fromEntries(grupos.map(grupo => [grupo, dados[grupo].map(semChave)]));
@@ -43,12 +43,20 @@ export async function baixarExcel(dados, inicio, fim) {
   for (const cell of ['B8', 'B11']) if (dreSheet[cell]) dreSheet[cell].z = '0.0%';
   XLSX.utils.book_append_sheet(livro, dreSheet, 'DRE');
   for (const grupo of grupos) {
-    const linhas = dados[grupo].map(registro => Object.fromEntries(Object.entries(semChave(registro)).map(([key, value]) => [
+    const linhas = dados[grupo].map(registro => Object.fromEntries(Object.entries(semChave(registro))
+      .filter(([key]) => key !== 'itens').map(([key, value]) => [
       camposEmCentavos.has(key) ? key + ' (R$)' : key,
       camposEmCentavos.has(key) && typeof value === 'number' ? value / 100 : value
     ])));
     const planilha = linhas.length ? XLSX.utils.json_to_sheet(linhas) : XLSX.utils.aoa_to_sheet([['Sem registros']]);
     XLSX.utils.book_append_sheet(livro, planilha, grupo);
   }
+  const itens = dados.orcamentos.flatMap(pedido => itensPedido(pedido).map(item => ({
+    'Nº': pedido.codigo, Cliente: pedido.cliente, Descrição: item.descricao, Quantidade: item.quantidade,
+    'Preço unitário (R$)': item.valor / 100, 'Total (R$)': item.total / 100,
+    'Custo unitário (R$)': item.custoProduto / 100, 'Embalagem unitária (R$)': item.custoEmbalagem / 100
+  })));
+  XLSX.utils.book_append_sheet(livro, itens.length ? XLSX.utils.json_to_sheet(itens) :
+    XLSX.utils.aoa_to_sheet([['Sem registros']]), 'Itens dos pedidos');
   XLSX.writeFile(livro, 'nika-relatorios-' + hoje() + '.xlsx');
 }

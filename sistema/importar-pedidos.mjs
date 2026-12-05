@@ -3,6 +3,7 @@ import { carregarPlanilha } from './relatorios.mjs';
 
 export const limitePedidos = 450;
 const obrigatorias = ['referencia', 'cliente', 'descricao', 'quantidade', 'preco_unitario'];
+export const colunasPedidos = [...obrigatorias, 'sku', 'origem', 'custo_unitario', 'embalagem_unitaria', 'data_pedido', 'condicoes'];
 const texto = valor => String(valor ?? '').trim();
 const comparar = valor => texto(valor).toUpperCase();
 const compararSku = valor => /^\d{1,5}$/.test(texto(valor)) ? String(Number(valor)) : comparar(valor);
@@ -55,7 +56,7 @@ export function prepararPedidos(linhas, dados, hojeIso = hoje()) {
   }
   if (linhas.length - 1 > limitePedidos) throw new Error('Use até ' + limitePedidos + ' linhas de pedidos por arquivo.');
   const vistos = new Set(dados.orcamentos.map(pedido => comparar(pedido.referenciaImportacao)).filter(Boolean));
-  const pedidos = [], erros = [];
+  const grupos = new Map(), erros = [];
   for (const [index, linha] of linhas.slice(1).entries()) {
     if (!linha.some(valor => texto(valor))) continue;
     const campos = Object.fromEntries(cabecalho.filter(Boolean).map(nome => [nome, linha[cabecalho.indexOf(nome)]]));
@@ -67,7 +68,7 @@ export function prepararPedidos(linhas, dados, hojeIso = hoje()) {
         throw new Error('Confira referência (até 80 caracteres), cliente (160), descrição (240) e condições (1500).');
       }
       const chave = comparar(referenciaImportacao);
-      if (vistos.has(chave)) throw new Error('Referência duplicada no arquivo ou na gestão.');
+      if (vistos.has(chave)) throw new Error('Esta referência já está cadastrada na gestão.');
       const quantidade = Number(campos.quantidade);
       if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 1_000_000) {
         throw new Error('Quantidade deve ser um inteiro entre 1 e 1000000.');
@@ -86,23 +87,35 @@ export function prepararPedidos(linhas, dados, hojeIso = hoje()) {
       if (![custoProduto, custoEmbalagem].every(custo => Number.isSafeInteger(custo * quantidade))) {
         throw new Error('O custo total está acima do limite.');
       }
-      pedidos.push({ referenciaImportacao, cliente, descricao, condicoes, quantidade, valor, total,
-        criado: dataPedido(campos.data_pedido, hojeIso), produto: produto?.id ?? '', estoquePronto: origem === 'estoque',
-        custoProduto, custoEmbalagem, filamento: '', gramas: 0, insumo: '', unidadesEmbalagem: 0, status: 'Pendente' });
-      vistos.add(chave);
+      const criado = dataPedido(campos.data_pedido, hojeIso);
+      const pedido = grupos.get(chave) ?? {
+        referenciaImportacao, cliente, condicoes, criado, status: 'Pendente', descricao, quantidade: 0, total: 0, itens: []
+      };
+      if (pedido.cliente !== cliente || pedido.criado !== criado || pedido.condicoes !== condicoes) {
+        throw new Error('Repita o mesmo cliente, data e condições nas linhas da referência ' + referenciaImportacao + '.');
+      }
+      if (!Number.isSafeInteger(pedido.total + total)) throw new Error('O total do pedido está acima do limite.');
+      pedido.itens.push({ descricao, quantidade, valor, total, produto: produto?.id ?? '', estoquePronto: origem === 'estoque',
+        custoProduto, custoEmbalagem, filamento: '', gramas: 0, insumo: '', unidadesEmbalagem: 0 });
+      pedido.quantidade += quantidade;
+      pedido.total += total;
+      grupos.set(chave, pedido);
     } catch (error) {
       erros.push('Linha ' + (index + 2) + ' · ' + error.message);
     }
   }
-  if (!pedidos.length && !erros.length) throw new Error('Inclua pelo menos um pedido abaixo dos cabeçalhos.');
-  return { pedidos, erros };
+  if (!grupos.size && !erros.length) throw new Error('Inclua pelo menos um pedido abaixo dos cabeçalhos.');
+  return { pedidos: [...grupos.values()], erros };
 }
 
-export function importarPedidos(linhas, dados, hojeIso) {
+export function importarPedidos(linhas, dados, hojeIso, statusManual) {
   const { pedidos, erros } = prepararPedidos(linhas, dados, hojeIso);
   if (erros.length) throw new Error(erros[0]);
   let ultimo = ultimoCodigoPedido(dados.orcamentos);
   for (const pedido of pedidos) {
-    dados.orcamentos.push({ ...pedido, codigo: String(++ultimo).padStart(4, '0'), id: crypto.randomUUID() });
+    const id = crypto.randomUUID();
+    const { referenciaImportacao, ...campos } = pedido;
+    dados.orcamentos.push({ ...campos, ...(!statusManual && { referenciaImportacao }),
+      status: statusManual ?? pedido.status, codigo: String(++ultimo).padStart(4, '0'), id });
   }
 }

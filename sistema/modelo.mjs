@@ -1,6 +1,7 @@
 export const centavos = value => Math.round(Number(value || 0) * 100);
 export const hoje = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 export const ultimoCodigoPedido = pedidos => pedidos.reduce((max, pedido) => Math.max(max, Number(pedido.codigo) || 0), 0);
+export const itensPedido = pedido => pedido.itens ?? [pedido];
 
 export function definirSku(produtos, informado, id) {
   const numerico = /^\d{1,5}$/;
@@ -35,11 +36,11 @@ export function saldo(data, item) {
 }
 
 function consumoPedido(pedido) {
-  const consumo = [
-    [pedido.produto, pedido.estoquePronto ? pedido.quantidade : 0],
-    [pedido.filamento, pedido.estoquePronto ? 0 : pedido.gramas * pedido.quantidade],
-    [pedido.insumo, pedido.unidadesEmbalagem * pedido.quantidade]
-  ];
+  const consumo = itensPedido(pedido).flatMap(item => [
+    [item.produto, item.estoquePronto ? item.quantidade : 0],
+    [item.filamento, item.estoquePronto ? 0 : item.gramas * item.quantidade],
+    [item.insumo, item.unidadesEmbalagem * item.quantidade]
+  ]);
   const totais = new Map();
   for (const [item, quantidade] of consumo) {
     if (item && quantidade) totais.set(item, Math.round(((totais.get(item) || 0) + quantidade) * 1000) / 1000);
@@ -74,7 +75,8 @@ export function excluirRegistro(data, grupo, indice) {
   if (!registro) throw new Error('Registro indisponível.');
   if (grupo === 'produtos' || grupo === 'materiais') {
     const usado = data.movimentos.some(mov => mov.item === registro.id) ||
-      data.orcamentos.some(pedido => [pedido.produto, pedido.filamento, pedido.insumo].includes(registro.id));
+      data.orcamentos.some(pedido => itensPedido(pedido).some(item =>
+        [item.produto, item.filamento, item.insumo].includes(registro.id)));
     if (usado) throw new Error('Este item está vinculado a movimentações ou pedidos. Remova os vínculos antes de excluí-lo.');
   }
   if (grupo === 'movimentos') {
@@ -98,8 +100,10 @@ export function dre(data, inicio, fim) {
     if (pedido.status !== 'Concluído' || !noPeriodo(pedido.conclusao)) continue;
     total.receita += pedido.total;
     total.quantidade += pedido.quantidade;
-    total.produtos += pedido.custoProduto * pedido.quantidade;
-    total.embalagens += pedido.custoEmbalagem * pedido.quantidade;
+    for (const item of itensPedido(pedido)) {
+      total.produtos += item.custoProduto * item.quantidade;
+      total.embalagens += item.custoEmbalagem * item.quantidade;
+    }
   }
   for (const gasto of data.gastos) {
     if (noPeriodo(gasto.data)) total[gasto.tipo] += gasto.valor;

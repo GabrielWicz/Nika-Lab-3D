@@ -9,15 +9,15 @@ service cloud.firestore {
       return /databases/$(database)/documents/gestao/nika;
     }
     match /gestao/nika {
-      function versaoValida() {
+      function versaoValida(modeloAnterior) {
+        let modeloNovo = request.resource.data.get('modelo', 0);
         return request.resource.data.keys().hasOnly(['version', 'modelo'])
           && request.resource.data.version is int
-          && (request.resource.data.get('modelo', 0) == 2 ||
-            (!request.resource.data.keys().hasAny(['modelo']) && (!exists(controle()) || resource.data.get('modelo', 0) == 0)));
+          && modeloNovo in [0, 2, 3] && modeloNovo >= modeloAnterior;
       }
       allow get: if membro();
-      allow create: if membro() && versaoValida() && request.resource.data.version == 1;
-      allow update: if membro() && versaoValida()
+      allow create: if membro() && versaoValida(0) && request.resource.data.version == 1;
+      allow update: if membro() && versaoValida(resource.data.get('modelo', 0))
         && request.resource.data.version == resource.data.version + 1;
       match /{grupo}/{id} {
         function grupoDeGestao() {
