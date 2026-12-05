@@ -52,7 +52,7 @@ export async function conectar(config) {
         const version = (await transaction.get(controle)).data()?.version ?? 0;
         if (version !== anterior.version) throw conflito();
         if (!writes.length) return { version };
-        transaction.set(controle, { version: version + 1, modelo: 2 });
+        transaction.set(controle, { version: version + 1, modelo: 3 });
         for (const { grupo, id, registro } of writes) {
           const ref = doc(controle, grupo, id);
           if (registro) transaction.set(ref, registro);

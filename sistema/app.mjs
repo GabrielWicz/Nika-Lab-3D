@@ -1,7 +1,7 @@
-import { calcular, centavos, concluir, definirSku, dre, excluirRegistro, hoje, saldo, ultimoCodigoPedido } from './modelo.mjs';
+import { calcular, centavos, concluir, definirSku, dre, excluirRegistro, hoje, itensPedido, saldo, ultimoCodigoPedido } from './modelo.mjs';
 import { grupos, validarBackup } from './dados.mjs';
 import { baixarBackup, baixarExcel } from './relatorios.mjs';
-import { importarPedidos, lerPlanilhaPedidos, limitePedidos, prepararPedidos } from './importar-pedidos.mjs';
+import { colunasPedidos, importarPedidos, lerPlanilhaPedidos, limitePedidos, prepararPedidos } from './importar-pedidos.mjs';
 
 const $ = selector => document.querySelector(selector);
 const view = $('#conteudo');
@@ -308,9 +308,9 @@ function printQuote(order) {
   const page = $('#impressao');
   page.innerHTML = '<h1>Nika Lab 3D</h1><h2>Orçamento ' + esc(order.codigo) + '</h2><p>Cliente · ' +
     esc(order.cliente) + '</p><p>Emissão · ' + date(order.criado) + (order.validade ? ' | Validade · ' + date(order.validade) : '') +
-    '</p>' + table(['Descrição', 'Quantidade', 'Valor unitário', 'Total'], [[
-      esc(order.descricao), esc(order.quantidade), money(order.valor), money(order.total)
-    ]]) + '<p><strong>Total ' + money(order.total) + '</strong></p>' +
+    '</p>' + table(['Descrição', 'Quantidade', 'Valor unitário', 'Total'], itensPedido(order).map(item => [
+      esc(item.descricao), esc(item.quantidade), money(item.valor), money(item.total)
+    ])) + '<p><strong>Total ' + money(order.total) + '</strong></p>' +
     (order.condicoes ? '<h2>Condições comerciais</h2><p>' + esc(order.condicoes).replace(/\r?\n/g, '<br>') + '</p>' : '');
   const title = document.title;
   document.title = 'Nika Lab 3D - Orçamento ' + order.codigo;
@@ -323,13 +323,65 @@ function printQuote(order) {
   }
 }
 
+function renderCadastroManual(data, quotes) {
+  const titulo = quotes ? 'Novo orçamento manual' : 'Novo pedido manual';
+  view.querySelector('h1').insertAdjacentHTML('afterend', '<details><summary>' + titulo + '</summary>' +
+    '<form id="cadastro-manual">' + input('Cliente', 'cliente', 'required maxlength="160"') +
+    input('Data', 'data_pedido', 'type="date" value="' + hoje() + '"') +
+    '<label class="wide">Condições comerciais<textarea name="condicoes" maxlength="1500"></textarea></label>' +
+    '<datalist id="skus-manuais">' + data.produtos.filter(p => p.sku).map(p =>
+      '<option value="' + esc(p.sku) + '">' + esc(p.nome) + '</option>').join('') + '</datalist>' +
+    '<div id="itens-manuais" class="wide"></div><button type="button" id="adicionar-item">Adicionar item</button>' +
+    button(quotes ? 'Salvar orçamento' : 'Salvar pedido') + '</form></details>');
+  const lista = $('#itens-manuais');
+  const adicionar = $('#adicionar-item');
+  function inserirItem(focar = false) {
+    const item = document.createElement('fieldset');
+    item.className = 'item-manual';
+    item.innerHTML = '<legend>Item</legend>' + input('Descrição', 'descricao', 'required maxlength="240"') +
+      input('Quantidade', 'quantidade', 'type="number" min="1" max="1000000" step="1" value="1" required') +
+      num('Preço unitário (R$)', 'preco_unitario', 'required') +
+      input('SKU (opcional)', 'sku', 'list="skus-manuais"') +
+      select('Origem', 'origem', [['producao', 'Produzir sob encomenda'], ['estoque', 'Usar estoque']]) +
+      num('Custo unitário (R$)', 'custo_unitario', 'placeholder="Usar custo do SKU"') +
+      num('Embalagem por unidade (R$)', 'embalagem_unitaria') +
+      '<button type="button" class="danger">Remover item</button>';
+    lista.append(item);
+    item.querySelector('button').onclick = () => {
+      if (lista.children.length === 1) return;
+      item.remove();
+      atualizarItens();
+      adicionar.focus();
+    };
+    atualizarItens();
+    if (focar) item.querySelector('input').focus();
+  }
+  function atualizarItens() {
+    [...lista.children].forEach((item, index) => {
+      item.querySelector('legend').textContent = 'Item ' + (index + 1);
+      item.querySelector('button').hidden = lista.children.length === 1;
+    });
+    adicionar.disabled = lista.children.length >= limitePedidos;
+  }
+  inserirItem();
+  adicionar.onclick = () => inserirItem(true);
+  onForm('#cadastro-manual', () => {
+    const campos = new FormData($('#cadastro-manual'));
+    const referencia = crypto.randomUUID();
+    const coletados = colunasPedidos.map(coluna => campos.getAll(coluna));
+    const linhas = Array.from({ length: lista.children.length }, (_, indice) => colunasPedidos.map((coluna, index) =>
+      coluna === 'referencia' ? referencia : coletados[index].length === 1 ? coletados[index][0] : coletados[index][indice]));
+    return change(store => importarPedidos([colunasPedidos, ...linhas], store, hoje(), quotes ? 'Orçamento' : 'Pendente'));
+  });
+}
+
 function renderImportacao(data) {
   const aberto = window.matchMedia('(max-width: 640px)').matches ? '' : ' open';
   view.querySelector('h1').insertAdjacentHTML('afterend', '<details class="importacao-pedidos"' + aberto + '>' +
     '<summary>Importar pedidos por planilha</summary>' +
     '<p><a href="/modelo-pedidos.csv" download>Baixar modelo CSV com exemplos</a></p>' +
     '<p>Envie um CSV ou XLSX com até ' + limitePedidos +
-    ' pedidos. Cada linha cria um pedido pendente. Troque os exemplos pelos seus dados.</p>' +
+    ' linhas. Use a mesma referência nas linhas que pertencem ao mesmo pedido.</p>' +
     '<form id="importar-pedidos">' + input('Selecione um CSV ou Excel', 'arquivo', 'type="file" accept=".csv,.xlsx" required') +
     button('Conferir arquivo') + '</form><section id="previa-pedidos" aria-live="polite"></section></details>');
   const previa = $('#previa-pedidos');
@@ -346,7 +398,8 @@ function renderImportacao(data) {
       ? '<p>Corrija o arquivo antes de importar.</p><ul>' + erros.map(erro => '<li>' + esc(erro) + '</li>').join('') + '</ul>'
       : '<h2>Prévia de ' + pedidos.length + (pedidos.length === 1 ? ' pedido' : ' pedidos') + '</h2>' +
         table(['Referência', 'Cliente', 'Descrição', 'Quantidade', 'Total'], pedidos.map(pedido => [
-          esc(pedido.referenciaImportacao), esc(pedido.cliente), esc(pedido.descricao), pedido.quantidade, money(pedido.total)
+          esc(pedido.referenciaImportacao), esc(pedido.cliente), pedido.itens.map(item => esc(item.descricao)).join('<br>'),
+          pedido.quantidade, money(pedido.total)
         ])) + button('Confirmar importação', 'id="confirmar-pedidos" type="button"');
     if (!erros.length) $('#confirmar-pedidos').onclick = () => action(
       () => change(store => importarPedidos(linhas, store, dia)), 'Importação concluída.');
@@ -357,7 +410,8 @@ function renderOrders(data, quotes) {
   const list = data.orcamentos.filter(item => (item.status === 'Orçamento') === quotes).slice().reverse();
   view.innerHTML += table(['Nº', 'Cliente e descrição', 'Qtd.', 'Total', 'Status', 'Ações'], list.map(item => [
     esc(item.codigo) + (item.referenciaImportacao ? '<br><small>' + esc(item.referenciaImportacao) + '</small>' : ''),
-    esc(item.cliente) + '<br>' + esc(item.descricao), esc(item.quantidade), money(item.total), esc(item.status),
+    esc(item.cliente) + '<br>' + itensPedido(item).map(produto => esc(produto.descricao)).join('<br>'),
+    esc(item.quantidade), money(item.total), esc(item.status),
     '<button data-action="pdf" data-id="' + esc(item.id) + '">PDF</button>' +
       (quotes ? '<button data-action="pedido" data-id="' + esc(item.id) + '">Criar pedido</button>' : '') +
       (item.status === 'Pendente' ? '<button data-action="concluir" data-id="' + esc(item.id) + '">Concluir</button>' +
@@ -365,6 +419,7 @@ function renderOrders(data, quotes) {
       botaoExcluir('orcamentos', data.orcamentos.indexOf(item))
   ]));
   if (!quotes) renderImportacao(data);
+  renderCadastroManual(data, quotes);
   view.querySelectorAll('[data-action]').forEach(el => el.onclick = () => {
     const { id, action: type } = el.dataset;
     if (type === 'pdf') return printQuote(list.find(item => item.id === id));
